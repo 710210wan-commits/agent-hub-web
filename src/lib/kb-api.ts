@@ -256,13 +256,13 @@ function classifyFailure(
     // 502 常是上游 xiaozhi 的具体失败（如模型未配置凭证），message 带 "[kind] " 前缀，
     // 剥掉前缀透出原因，否则用户只看到「暂不可用」无法定位问题。
     const reason = detail?.replace(/^\[\w+\]\s*/, "");
-    return new KbApiError(
-      "unavailable",
-      status,
-      reason
+    // 会话缺少 xiaozhi token 是登录态问题，DSI 的技术性排查说明对用户无意义，替换为登录引导
+    const message = reason?.includes("未获取到 xiaozhi 认证 Token")
+      ? "知识库服务暂不可用，请登录后操作"
+      : reason
         ? `知识库服务暂不可用：${reason}`
-        : "知识库服务暂不可用，请稍后重试",
-    );
+        : "知识库服务暂不可用，请稍后重试";
+    return new KbApiError("unavailable", status, message);
   }
   if (status === 404) {
     return new KbApiError("notFound", status, "知识库或文档不存在，可能已被删除");

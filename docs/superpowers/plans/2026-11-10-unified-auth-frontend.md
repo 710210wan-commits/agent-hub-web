@@ -71,18 +71,18 @@
 
 **测试**：authenticated 显示真实用户名；退出后 identityGeneration 递增、页面回登录页。
 
-## Task 5：知识库页面对齐桥接契约
+## Task 5：知识库页面对齐桥接契约 ✅ 已完成
 
-**前置**：DSI 桥接层 §6.3 两步上传落地。
+**前置**：DSI 桥接层 §6.3 两步上传落地。（经核对，DSI 实现与钉版契约一致，前端无需改动；`credentials` 已在 Task 6 全量补齐。）
 
 **文件**：`src/lib/kb-api.ts`、`src/app/knowledge/page.tsx`
 
 **内容**：
-1. 上传改为 `POST /api/kb/databases/:kbId/documents`（`parent_id` 进查询参数，multipart 只含 `file`）；上传后不自动解析/入库。
-2. 新建 Milvus 库表单移除"自动"嵌入模型选项；模型列表为空时阻止提交并提示。
-3. 所有 KB 请求补 `credentials: "same-origin"`。
+1. 上传两步式：前端实现与桥接契约一致（`parent_id` 走查询参数，multipart 只含 `file`），无需改动。
+2. 新建库表单嵌入模型必选 ✅：移除"自动"选项（改为禁用的"请选择嵌入模型"占位）；未选模型保存时报「请选择嵌入模型」；模型列表为空时禁用保存并提示「请先在 xiaozhi 配置嵌入模型」。另将 502「未获取到 xiaozhi 认证 Token」的技术性文案替换为「知识库服务暂不可用，请登录后操作」。
+3. 所有 KB 请求补 `credentials: "same-origin"` ✅（Task 6 完成）。
 
-**测试**：请求路径/参数与桥接契约一致；空模型列表不发送创建请求。
+**测试**：`src/app/knowledge/knowledge-page-create.test.tsx`（3 个用例：未选模型拦截、选定模型提交 spec、空模型列表禁用保存）+ `src/lib/kb-api-errors.test.ts` 新增 502 文案替换用例。全量 403 测试 + lint + typecheck 通过。
 
 ## Task 6：知识库页面接入全局登录态 ✅ 已完成
 

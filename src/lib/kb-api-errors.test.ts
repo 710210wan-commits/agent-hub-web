@@ -60,6 +60,19 @@ describe("kb-api 错误分类（新信封 { code, message, data, details }）", 
     expect(error.message).not.toContain("[config]");
   });
 
+  it("502 原因为「未获取到 xiaozhi 认证 Token」时，替换为登录引导文案", async () => {
+    stubJsonResponse(502, {
+      code: 502,
+      message:
+        "[auth] 获取知识库列表失败: 未获取到 xiaozhi 认证 Token。请确保： 1. 用户已通过登录页登录（推荐） 2. 或设置环境变量 XIAOZHI_API_KEY（手动指定 Token） 3. 或设置 XIAOZHI_USERNAME + XIAOZHI_PASSWORD（自动登录 fallback）",
+      data: null,
+      details: null,
+    });
+    const error = (await listKbDatabases().catch((e: unknown) => e)) as KbApiError;
+    expect(error.kind).toBe("unavailable");
+    expect(error.message).toBe("知识库服务暂不可用，请登录后操作");
+  });
+
   it("504 → unavailable", async () => {
     stubJsonResponse(504, {
       code: 504,

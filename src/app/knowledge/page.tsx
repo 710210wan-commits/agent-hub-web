@@ -193,6 +193,11 @@ export default function KnowledgePage() {
       setEditor({ ...editor, error: "请输入知识库名称" });
       return;
     }
+    // 嵌入模型必选（建库后不可更换）：不再提供"自动"兜底项
+    if (editor.mode === "create" && !editor.embeddingModelSpec) {
+      setEditor({ ...editor, error: "请选择嵌入模型" });
+      return;
+    }
 
     setEditor({ ...editor, busy: true, error: "" });
     try {
@@ -323,7 +328,12 @@ export default function KnowledgePage() {
               </button>
               <button
                 className="kb-primary-button"
-                disabled={editor.busy}
+                disabled={
+                  editor.busy ||
+                  (editor.mode === "create" &&
+                    !editor.loadingOptions &&
+                    editor.models.length === 0)
+                }
                 form="kb-editor-form"
                 type="submit"
               >
@@ -382,7 +392,9 @@ export default function KnowledgePage() {
                   }
                   value={editor.embeddingModelSpec}
                 >
-                  <option value="">自动（使用 xiaozhi 当前可用模型）</option>
+                  <option disabled value="">
+                    请选择嵌入模型
+                  </option>
                   {editor.models.map((model) => (
                     <option key={model.spec} value={model.spec}>
                       {model.display_name}
@@ -393,7 +405,9 @@ export default function KnowledgePage() {
                 <small className="kb-field-hint">
                   {editor.loadingOptions
                     ? "正在加载可选模型…"
-                    : "建库后不可更换，请确认后再保存。"}
+                    : editor.models.length === 0
+                      ? "xiaozhi 暂无可用嵌入模型，请先在 xiaozhi 配置嵌入模型后再新建知识库。"
+                      : "建库后不可更换，请确认后再保存。"}
                 </small>
               </label>
             ) : null}
