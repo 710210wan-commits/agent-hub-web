@@ -264,7 +264,8 @@ export default function KnowledgePage() {
         createLabel="新建知识库"
         detailBasePath="/knowledge"
         headerAction={
-          isDemo ? undefined : (
+          // 只有列表真正加载成功才允许新建：演示数据、未登录、服务异常时隐藏
+          isDemo || state !== "ready" ? undefined : (
             <button onClick={openCreateEditor} type="button">
               新建知识库
             </button>

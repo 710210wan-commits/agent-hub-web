@@ -4,6 +4,7 @@ import {
   BookOpen,
   Clock3,
   DatabaseZap,
+  LogIn,
   LogOut,
   Map,
   MessageSquarePlus,
@@ -46,7 +47,8 @@ function authStatusLabel(status: AuthStatus): string {
     case "authenticated":
       return "已登录";
     case "demo":
-      return "演示模式";
+      // 演示态本质是未登录，对用户直说，并指出登录的收益
+      return "登录后可用知识库";
     case "checking":
       return "登录状态确认中";
     case "error":
@@ -153,12 +155,16 @@ export function Sidebar({
         <div className="sidebar-footer">
           {footer.map(renderLink)}
           <div className="sidebar-user">
-            <span className="sidebar-avatar">{userInitials(user?.displayName)}</span>
+            <span className="sidebar-avatar">
+              {userInitials(status === "demo" ? undefined : user?.displayName)}
+            </span>
             <span className="sidebar-user-copy">
-              <strong>{user?.displayName ?? "未登录"}</strong>
+              <strong>
+                {status === "demo" ? "未登录" : (user?.displayName ?? "未登录")}
+              </strong>
               <small>{authStatusLabel(status)}</small>
             </span>
-            {status === "authenticated" || status === "demo" ? (
+            {status === "authenticated" ? (
               <button
                 aria-label="退出登录"
                 className="sidebar-logout"
@@ -167,6 +173,17 @@ export function Sidebar({
                 type="button"
               >
                 <LogOut aria-hidden size={14} />
+              </button>
+            ) : null}
+            {status === "demo" ? (
+              <button
+                aria-label="去登录"
+                className="sidebar-logout"
+                onClick={() => void logout()}
+                title="去登录"
+                type="button"
+              >
+                <LogIn aria-hidden size={14} />
               </button>
             ) : null}
           </div>
