@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/states/error-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { withMode } from "@/config/modes";
 import { useKbAuthBridge } from "@/features/knowledge/use-kb-auth-bridge";
+import { reloadUntilTotalIncrease } from "@/features/knowledge/reload-until-increase";
 import { useAppMode } from "@/providers/mode-provider";
 import {
   KbApiError,
@@ -394,7 +395,8 @@ export default function KnowledgeDetailPage() {
     };
   }, [currentFolderId, documentPage, hasPendingDocuments, kbId, phase]);
 
-  async function reload() {
+  /** 刷新库详情与文档列表，返回最新文档总数（供上传后等待异步登记使用） */
+  async function reload(): Promise<number> {
     const [database, list] = await Promise.all([
       getKbDatabase(kbId),
       listKbDocuments(kbId, {
@@ -420,7 +422,7 @@ export default function KnowledgeDetailPage() {
       setDetail(database);
       setDocuments(retry.documents);
       setDocumentTotal(retry.total);
-      return;
+      return retry.total;
     }
 
     setDetail(database);
@@ -432,6 +434,7 @@ export default function KnowledgeDetailPage() {
         list.documents.some((document) => document.file_id === fileId),
       ),
     );
+    return list.total;
   }
 
   async function goToDocumentPage(next: number) {
@@ -558,6 +561,8 @@ export default function KnowledgeDetailPage() {
     const succeeded: string[] = [];
     const duplicates: string[] = [];
     const failed: string[] = [];
+    // 记录上传前的文档总数，作为上传后等待异步登记的基线
+    const baselineTotal = documentTotal;
 
     setUploading(true);
     setUploadProgress({ done: 0, total: accepted.length });
@@ -581,9 +586,16 @@ export default function KnowledgeDetailPage() {
         setUploadProgress({ done: index + 1, total: accepted.length });
       }
 
+      let registered = true;
       if (succeeded.length > 0) {
         try {
-          await reload();
+          // xiaozhi 注册文档是异步任务，立即刷新多半还是空列表，
+          // 轮询等待直到总数增加（之后由 pending 轮询接管状态跟踪）
+          const finalTotal = await reloadUntilTotalIncrease({
+            baseline: baselineTotal,
+            reload,
+          });
+          registered = finalTotal > baselineTotal;
         } catch (refreshError) {
           setNotice({
             tone: "error",
@@ -598,10 +610,14 @@ export default function KnowledgeDetailPage() {
         rejected.length === 0 &&
         duplicates.length === 0
       ) {
-        setNotice({
-          tone: "success",
-          text: `已上传 ${succeeded.length} 个文档`,
-        });
+        setNotice(
+          registered
+            ? { tone: "success", text: `已上传 ${succeeded.length} 个文档` }
+            : {
+                tone: "info",
+                text: `已上传 ${succeeded.length} 个文档，后台仍在登记，稍后点「刷新」即可看到`,
+              },
+        );
       } else {
         const parts: string[] = [`成功 ${succeeded.length} 个`];
         if (failed.length > 0) {
