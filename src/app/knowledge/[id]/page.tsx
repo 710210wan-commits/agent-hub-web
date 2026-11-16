@@ -17,6 +17,11 @@ import { LoadingState } from "@/components/states/loading-state";
 import { withMode } from "@/config/modes";
 import { useKbAuthBridge } from "@/features/knowledge/use-kb-auth-bridge";
 import { reloadUntilTotalIncrease } from "@/features/knowledge/reload-until-increase";
+import {
+  KB_UPLOAD_ACCEPT,
+  KB_UPLOAD_FORMAT_LABEL,
+  splitKbUploadFiles,
+} from "@/features/knowledge/upload-formats";
 import { useAppMode } from "@/providers/mode-provider";
 import {
   KbApiError,
@@ -57,12 +62,6 @@ import {
   clampKbPage,
   getKbTotalPages,
 } from "@/lib/kb-pagination";
-
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-/** 与 xiaozhi 上传弹窗保持一致的支持格式 */
-const ALLOWED_EXTENSIONS = ["md", "pdf", "docx", "txt", "jpg", "jpeg"];
-const ALLOWED_EXTENSIONS_LABEL = ALLOWED_EXTENSIONS.join("、");
-const ALLOWED_EXTENSIONS_ACCEPT = ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",");
 
 type PagePhase = "loading" | "error" | "ready";
 
@@ -535,20 +534,7 @@ export default function KnowledgeDetailPage() {
 
   async function handleUploadFiles(files: File[]) {
     // 先整体校验，不合规的文件跳过并汇总提示，合规的按顺序逐个上传
-    const accepted: File[] = [];
-    const rejected: string[] = [];
-    for (const file of files) {
-      const extension = file.name.toLowerCase().split(".").pop() ?? "";
-      if (!ALLOWED_EXTENSIONS.includes(extension)) {
-        rejected.push(`${file.name}（格式不支持，仅支持 ${ALLOWED_EXTENSIONS_LABEL}）`);
-        continue;
-      }
-      if (file.size > MAX_UPLOAD_BYTES) {
-        rejected.push(`${file.name}（超过 100MB）`);
-        continue;
-      }
-      accepted.push(file);
-    }
+    const { accepted, rejected } = splitKbUploadFiles(files);
 
     if (accepted.length === 0) {
       setNotice({
@@ -1285,7 +1271,7 @@ export default function KnowledgeDetailPage() {
                 : "上传文档"}
             </button>
             <input
-              accept={ALLOWED_EXTENSIONS_ACCEPT}
+              accept={KB_UPLOAD_ACCEPT}
               className="kb-file-input"
               multiple
               onChange={handleFilesSelected}
@@ -1543,7 +1529,7 @@ export default function KnowledgeDetailPage() {
                   description={
                     documents.length > 0
                       ? "当前筛选条件下暂无文档，可切换其他状态查看。"
-                      : `可拖拽或选择 ${ALLOWED_EXTENSIONS_LABEL} 文件，上传后系统会自动解析并入库。`
+                      : `可拖拽或选择 ${KB_UPLOAD_FORMAT_LABEL} 文件，上传后系统会自动解析并入库。`
                   }
                   title={
                     documents.length > 0
