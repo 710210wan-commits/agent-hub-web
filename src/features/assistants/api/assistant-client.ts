@@ -3,12 +3,20 @@ import * as z from "zod";
 import { readPublicRuntimeConfig } from "@/config/env";
 import {
   AssistantDefinitionSchema,
+  CreatedResumeProfileSessionSchema,
+  CreateResumeProfileSessionRequestSchema,
+  ResumeProfileSessionSchema,
+  type CreatedResumeProfileSession,
+  type CreateResumeProfileSessionRequest,
+  type ResumeProfileSession,
   ConversationAttachmentSchema,
   CreateAssistantConversationRequestSchema,
   type AssistantDefinition,
   type ConversationAttachment,
   type CreateAssistantConversationRequest,
 } from "../contracts/generated";
+
+const profilePath = "/api/assistants/resume-analysis/profile-sessions";
 
 const errorSchema = z.looseObject({
   error: z.looseObject({ code: z.string(), message: z.string() }),
@@ -49,6 +57,8 @@ export interface AssistantClient {
     input: CreateAssistantConversationRequest,
     signal?: AbortSignal,
   ): Promise<{ conversationId: string; reused: boolean }>;
+  createResumeProfileSession(input: CreateResumeProfileSessionRequest, signal?: AbortSignal): Promise<CreatedResumeProfileSession>;
+  getResumeProfileSession(conversationId: string, signal?: AbortSignal): Promise<ResumeProfileSession>;
 }
 
 export class AssistantClientError extends Error {
@@ -141,6 +151,27 @@ export function createAssistantClient(options: {
         { method: "DELETE" },
         signal,
       );
+    },
+
+    createResumeProfileSession(input, signal) {
+      return json(profilePath, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(CreateResumeProfileSessionRequestSchema.parse(input)),
+      }, CreatedResumeProfileSessionSchema, signal);
+    },
+
+    async getResumeProfileSession(conversationId, signal) {
+      const snapshot = await json(
+        `${profilePath}/${encodeURIComponent(conversationId)}`,
+        { method: "GET", cache: "no-store" },
+        ResumeProfileSessionSchema,
+        signal,
+      );
+      if (snapshot.conversationId !== conversationId) {
+        throw new AssistantClientError(503, "RESUME_PROFILE_RESPONSE_MISMATCH", "画像会话响应不匹配");
+      }
+      return snapshot;
     },
 
     async createAssistantConversation(assistantId, input, signal) {

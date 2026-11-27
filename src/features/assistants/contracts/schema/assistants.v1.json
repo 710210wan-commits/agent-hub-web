@@ -21,224 +21,1227 @@
         "type": "object"
       },
       "AssistantDefinition": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "allowedOptionalCapabilities": {
+                "items": {
+                  "enum": [
+                    "knowledge_base",
+                    "skill",
+                    "mcp"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              "icon": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^(?!resume-analysis$)[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "modelPolicy": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "requiredSkills": {
+                "items": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              "resultRenderer": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "retentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "runtime": {
+                "const": "dsi-native",
+                "type": "string"
+              },
+              "setupProfile": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "status": {
+                "const": "published",
+                "type": "string"
+              },
+              "summary": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "version": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "summary",
+              "icon",
+              "tags",
+              "status",
+              "runtime",
+              "requiredSkills",
+              "allowedOptionalCapabilities",
+              "setupProfile",
+              "resultRenderer",
+              "modelPolicy",
+              "retentionDays"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "allowedOptionalCapabilities": {
+                "items": {
+                  "enum": [
+                    "knowledge_base",
+                    "skill",
+                    "mcp"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              "icon": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "id": {
+                "const": "resume-analysis",
+                "type": "string"
+              },
+              "modelPolicy": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "requiredSkills": {
+                "items": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "maxItems": 0,
+                "type": "array"
+              },
+              "resultRenderer": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "retentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "runtime": {
+                "const": "dsi-native",
+                "type": "string"
+              },
+              "setupProfile": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "status": {
+                "const": "published",
+                "type": "string"
+              },
+              "summary": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "version": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "summary",
+              "icon",
+              "tags",
+              "status",
+              "runtime",
+              "requiredSkills",
+              "allowedOptionalCapabilities",
+              "setupProfile",
+              "resultRenderer",
+              "modelPolicy",
+              "retentionDays"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AssistantError": {
         "additionalProperties": false,
         "properties": {
-          "allowedOptionalCapabilities": {
-            "items": {
-              "enum": [
-                "knowledge_base",
-                "skill",
-                "mcp"
-              ],
-              "type": "string"
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "requestId": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              }
             },
-            "maxItems": 3,
-            "type": "array"
-          },
-          "icon": {
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          },
-          "id": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "modelPolicy": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          },
-          "requiredSkills": {
-            "items": {
-              "maxLength": 80,
-              "minLength": 1,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "type": "string"
-            },
-            "maxItems": 20,
-            "minItems": 1,
-            "type": "array"
-          },
-          "resultRenderer": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "retentionDays": {
-            "maximum": 365,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "runtime": {
-            "const": "dsi-native",
-            "type": "string"
-          },
-          "setupProfile": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "status": {
-            "const": "published",
-            "type": "string"
-          },
-          "summary": {
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 32,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 12,
-            "type": "array"
-          },
-          "version": {
-            "exclusiveMinimum": 0,
-            "maximum": 2147483647,
-            "type": "integer"
+            "required": [
+              "code",
+              "message",
+              "requestId"
+            ],
+            "type": "object"
           }
         },
         "required": [
-          "id",
-          "version",
-          "name",
-          "summary",
-          "icon",
-          "tags",
-          "status",
-          "runtime",
-          "requiredSkills",
-          "allowedOptionalCapabilities",
-          "setupProfile",
-          "resultRenderer",
-          "modelPolicy",
-          "retentionDays"
+          "error"
         ],
         "type": "object"
       },
       "AssistantSnapshot": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "allowedOptionalCapabilities": {
+                "items": {
+                  "enum": [
+                    "knowledge_base",
+                    "skill",
+                    "mcp"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              "icon": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^(?!resume-analysis$)[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "modelPolicy": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "requiredSkills": {
+                "items": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              },
+              "resultRenderer": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "retentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "runtime": {
+                "const": "dsi-native",
+                "type": "string"
+              },
+              "setupProfile": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "status": {
+                "const": "published",
+                "type": "string"
+              },
+              "summary": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "version": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "summary",
+              "icon",
+              "tags",
+              "status",
+              "runtime",
+              "requiredSkills",
+              "allowedOptionalCapabilities",
+              "setupProfile",
+              "resultRenderer",
+              "modelPolicy",
+              "retentionDays"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "allowedOptionalCapabilities": {
+                "items": {
+                  "enum": [
+                    "knowledge_base",
+                    "skill",
+                    "mcp"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 3,
+                "type": "array"
+              },
+              "icon": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "id": {
+                "const": "resume-analysis",
+                "type": "string"
+              },
+              "modelPolicy": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              "requiredSkills": {
+                "items": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                  "type": "string"
+                },
+                "maxItems": 0,
+                "type": "array"
+              },
+              "resultRenderer": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "retentionDays": {
+                "maximum": 365,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "runtime": {
+                "const": "dsi-native",
+                "type": "string"
+              },
+              "setupProfile": {
+                "maxLength": 80,
+                "minLength": 1,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "status": {
+                "const": "published",
+                "type": "string"
+              },
+              "summary": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "version": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "name",
+              "summary",
+              "icon",
+              "tags",
+              "status",
+              "runtime",
+              "requiredSkills",
+              "allowedOptionalCapabilities",
+              "setupProfile",
+              "resultRenderer",
+              "modelPolicy",
+              "retentionDays"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CandidateProfileV1": {
         "additionalProperties": false,
         "properties": {
-          "allowedOptionalCapabilities": {
+          "facts": {
             "items": {
-              "enum": [
-                "knowledge_base",
-                "skill",
-                "mcp"
-              ],
-              "type": "string"
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "degree": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "evidenceRefs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "blockId": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "page",
+                                    "type": "string"
+                                  },
+                                  "pageNumber": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pageNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "paragraph",
+                                    "type": "string"
+                                  },
+                                  "ordinal": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ordinal"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "quote": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "blockId",
+                          "quote",
+                          "location"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "factId": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                      "type": "string"
+                    },
+                    "institution": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "education",
+                      "type": "string"
+                    },
+                    "major": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "factId",
+                    "evidenceRefs",
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "evidenceRefs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "blockId": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "page",
+                                    "type": "string"
+                                  },
+                                  "pageNumber": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pageNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "paragraph",
+                                    "type": "string"
+                                  },
+                                  "ordinal": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ordinal"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "quote": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "blockId",
+                          "quote",
+                          "location"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "factId": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "skill",
+                      "type": "string"
+                    },
+                    "name": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "factId",
+                    "evidenceRefs",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "dates": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "evidenceRefs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "blockId": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "page",
+                                    "type": "string"
+                                  },
+                                  "pageNumber": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pageNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "paragraph",
+                                    "type": "string"
+                                  },
+                                  "ordinal": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ordinal"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "quote": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "blockId",
+                          "quote",
+                          "location"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "factId": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "experience",
+                      "type": "string"
+                    },
+                    "outcomes": {
+                      "items": {
+                        "maxLength": 240,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 6,
+                      "type": "array"
+                    },
+                    "participation": {
+                      "enum": [
+                        "project",
+                        "internship",
+                        "work"
+                      ],
+                      "type": "string"
+                    },
+                    "responsibilities": {
+                      "items": {
+                        "maxLength": 240,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "maxItems": 6,
+                      "type": "array"
+                    },
+                    "title": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "factId",
+                    "evidenceRefs",
+                    "kind",
+                    "participation",
+                    "title",
+                    "responsibilities",
+                    "outcomes"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "evidenceRefs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "blockId": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "page",
+                                    "type": "string"
+                                  },
+                                  "pageNumber": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pageNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "paragraph",
+                                    "type": "string"
+                                  },
+                                  "ordinal": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ordinal"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "quote": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "blockId",
+                          "quote",
+                          "location"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "factId": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "grade",
+                      "type": "string"
+                    },
+                    "scale": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "value": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "factId",
+                    "evidenceRefs",
+                    "kind",
+                    "value"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "evidenceRefs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "blockId": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "page",
+                                    "type": "string"
+                                  },
+                                  "pageNumber": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pageNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "paragraph",
+                                    "type": "string"
+                                  },
+                                  "ordinal": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ordinal"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "quote": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "blockId",
+                          "quote",
+                          "location"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "factId": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "rank",
+                      "type": "string"
+                    },
+                    "rank": {
+                      "oneOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "cohortSize": {
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "kind": {
+                              "const": "cohort",
+                              "type": "string"
+                            },
+                            "position": {
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "position",
+                            "cohortSize"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "percentile",
+                              "type": "string"
+                            },
+                            "topPercent": {
+                              "exclusiveMinimum": 0,
+                              "maximum": 100,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "topPercent"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "const": "percentile_rank",
+                              "type": "string"
+                            },
+                            "percentile": {
+                              "maximum": 100,
+                              "minimum": 0,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "percentile"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "rankText": {
+                      "maxLength": 80,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "factId",
+                    "evidenceRefs",
+                    "kind",
+                    "rankText",
+                    "rank"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "evidenceRefs": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "blockId": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "location": {
+                            "oneOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "page",
+                                    "type": "string"
+                                  },
+                                  "pageNumber": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "pageNumber"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "paragraph",
+                                    "type": "string"
+                                  },
+                                  "ordinal": {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ordinal"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "quote": {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "blockId",
+                          "quote",
+                          "location"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "factId": {
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "award",
+                      "type": "string"
+                    },
+                    "name": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "factId",
+                    "evidenceRefs",
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                }
+              ]
             },
-            "maxItems": 3,
-            "type": "array"
-          },
-          "icon": {
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          },
-          "id": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "modelPolicy": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "type": "string"
-          },
-          "requiredSkills": {
-            "items": {
-              "maxLength": 80,
-              "minLength": 1,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "type": "string"
-            },
-            "maxItems": 20,
+            "maxItems": 60,
             "minItems": 1,
             "type": "array"
           },
-          "resultRenderer": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
+          "schemaVersion": {
+            "const": 1,
+            "type": "number"
           },
-          "retentionDays": {
-            "maximum": 365,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "runtime": {
-            "const": "dsi-native",
-            "type": "string"
-          },
-          "setupProfile": {
-            "maxLength": 80,
-            "minLength": 1,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "type": "string"
-          },
-          "status": {
-            "const": "published",
-            "type": "string"
-          },
-          "summary": {
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
+          "summaryFactIds": {
+            "items": {
+              "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
           },
           "tags": {
             "items": {
-              "maxLength": 32,
-              "minLength": 1,
-              "type": "string"
+              "additionalProperties": false,
+              "properties": {
+                "category": {
+                  "enum": [
+                    "education",
+                    "skill",
+                    "project",
+                    "internship",
+                    "work",
+                    "award"
+                  ],
+                  "type": "string"
+                },
+                "factIds": {
+                  "items": {
+                    "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                    "type": "string"
+                  },
+                  "maxItems": 60,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "name": {
+                  "maxLength": 160,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "category",
+                "name",
+                "factIds"
+              ],
+              "type": "object"
             },
-            "maxItems": 12,
+            "maxItems": 60,
             "type": "array"
-          },
-          "version": {
-            "exclusiveMinimum": 0,
-            "maximum": 2147483647,
-            "type": "integer"
           }
         },
         "required": [
-          "id",
-          "version",
-          "name",
-          "summary",
-          "icon",
+          "schemaVersion",
+          "facts",
           "tags",
-          "status",
-          "runtime",
-          "requiredSkills",
-          "allowedOptionalCapabilities",
-          "setupProfile",
-          "resultRenderer",
-          "modelPolicy",
-          "retentionDays"
+          "summaryFactIds"
         ],
         "type": "object"
       },
@@ -306,6 +1309,68 @@
           "title": {
             "maxLength": 200,
             "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "draftId",
+          "clientRequestId"
+        ],
+        "type": "object"
+      },
+      "CreatedResumeProfileSession": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "profileId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "reused": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "waiting_for_parse",
+              "parsing",
+              "queued",
+              "analyzing",
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "profileId",
+          "status",
+          "reused"
+        ],
+        "type": "object"
+      },
+      "CreateResumeProfileSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "clientRequestId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "draftId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "targetRoleText": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "^[^\\u0000]*$",
             "type": "string"
           }
         },
@@ -1629,16 +2694,1081 @@
           "nextOffset"
         ],
         "type": "object"
+      },
+      "ResumeProfileSession": {
+        "additionalProperties": false,
+        "properties": {
+          "attachment": {
+            "additionalProperties": false,
+            "properties": {
+              "contentType": {
+                "enum": [
+                  "application/pdf",
+                  "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                ],
+                "type": "string"
+              },
+              "fileId": {
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "role": {
+                "const": "resume",
+                "type": "string"
+              },
+              "sizeBytes": {
+                "exclusiveMinimum": 0,
+                "maximum": 10485760,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "fileId",
+              "role",
+              "name",
+              "contentType",
+              "sizeBytes"
+            ],
+            "type": "object"
+          },
+          "conversationId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "errorCode": {
+            "pattern": "^(?:DOCUMENT|RESUME_PROFILE)_[A-Z0-9_]{1,70}$",
+            "type": "string"
+          },
+          "jobFit": {
+            "additionalProperties": false,
+            "properties": {
+              "matchedFactIds": {
+                "items": {
+                  "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              "reviewFactIds": {
+                "items": {
+                  "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              }
+            },
+            "required": [
+              "matchedFactIds",
+              "reviewFactIds"
+            ],
+            "type": "object"
+          },
+          "profile": {
+            "additionalProperties": false,
+            "properties": {
+              "facts": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "degree": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "evidenceRefs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "location": {
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "page",
+                                        "type": "string"
+                                      },
+                                      "pageNumber": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "pageNumber"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "paragraph",
+                                        "type": "string"
+                                      },
+                                      "ordinal": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "ordinal"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "quote": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "blockId",
+                              "quote",
+                              "location"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "factId": {
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                          "type": "string"
+                        },
+                        "institution": {
+                          "maxLength": 160,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "education",
+                          "type": "string"
+                        },
+                        "major": {
+                          "maxLength": 160,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "factId",
+                        "evidenceRefs",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "evidenceRefs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "location": {
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "page",
+                                        "type": "string"
+                                      },
+                                      "pageNumber": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "pageNumber"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "paragraph",
+                                        "type": "string"
+                                      },
+                                      "ordinal": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "ordinal"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "quote": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "blockId",
+                              "quote",
+                              "location"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "factId": {
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "skill",
+                          "type": "string"
+                        },
+                        "name": {
+                          "maxLength": 160,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "factId",
+                        "evidenceRefs",
+                        "kind",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "dates": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "evidenceRefs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "location": {
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "page",
+                                        "type": "string"
+                                      },
+                                      "pageNumber": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "pageNumber"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "paragraph",
+                                        "type": "string"
+                                      },
+                                      "ordinal": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "ordinal"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "quote": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "blockId",
+                              "quote",
+                              "location"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "factId": {
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "experience",
+                          "type": "string"
+                        },
+                        "outcomes": {
+                          "items": {
+                            "maxLength": 240,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 6,
+                          "type": "array"
+                        },
+                        "participation": {
+                          "enum": [
+                            "project",
+                            "internship",
+                            "work"
+                          ],
+                          "type": "string"
+                        },
+                        "responsibilities": {
+                          "items": {
+                            "maxLength": 240,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 6,
+                          "type": "array"
+                        },
+                        "title": {
+                          "maxLength": 160,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "factId",
+                        "evidenceRefs",
+                        "kind",
+                        "participation",
+                        "title",
+                        "responsibilities",
+                        "outcomes"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "evidenceRefs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "location": {
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "page",
+                                        "type": "string"
+                                      },
+                                      "pageNumber": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "pageNumber"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "paragraph",
+                                        "type": "string"
+                                      },
+                                      "ordinal": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "ordinal"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "quote": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "blockId",
+                              "quote",
+                              "location"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "factId": {
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "grade",
+                          "type": "string"
+                        },
+                        "scale": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "value": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "factId",
+                        "evidenceRefs",
+                        "kind",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "evidenceRefs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "location": {
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "page",
+                                        "type": "string"
+                                      },
+                                      "pageNumber": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "pageNumber"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "paragraph",
+                                        "type": "string"
+                                      },
+                                      "ordinal": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "ordinal"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "quote": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "blockId",
+                              "quote",
+                              "location"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "factId": {
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "rank",
+                          "type": "string"
+                        },
+                        "rank": {
+                          "oneOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "cohortSize": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "kind": {
+                                  "const": "cohort",
+                                  "type": "string"
+                                },
+                                "position": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "position",
+                                "cohortSize"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "percentile",
+                                  "type": "string"
+                                },
+                                "topPercent": {
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 100,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "topPercent"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "percentile_rank",
+                                  "type": "string"
+                                },
+                                "percentile": {
+                                  "maximum": 100,
+                                  "minimum": 0,
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "percentile"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
+                        "rankText": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "factId",
+                        "evidenceRefs",
+                        "kind",
+                        "rankText",
+                        "rank"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "evidenceRefs": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "location": {
+                                "oneOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "page",
+                                        "type": "string"
+                                      },
+                                      "pageNumber": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "pageNumber"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "paragraph",
+                                        "type": "string"
+                                      },
+                                      "ordinal": {
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "type": "integer"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "ordinal"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "quote": {
+                                "maxLength": 1000,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "blockId",
+                              "quote",
+                              "location"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 5,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        "factId": {
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "award",
+                          "type": "string"
+                        },
+                        "name": {
+                          "maxLength": 160,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "factId",
+                        "evidenceRefs",
+                        "kind",
+                        "name"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "maxItems": 60,
+                "minItems": 1,
+                "type": "array"
+              },
+              "schemaVersion": {
+                "const": 1,
+                "type": "number"
+              },
+              "summaryFactIds": {
+                "items": {
+                  "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                  "type": "string"
+                },
+                "maxItems": 8,
+                "minItems": 1,
+                "type": "array"
+              },
+              "tags": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "category": {
+                      "enum": [
+                        "education",
+                        "skill",
+                        "project",
+                        "internship",
+                        "work",
+                        "award"
+                      ],
+                      "type": "string"
+                    },
+                    "factIds": {
+                      "items": {
+                        "pattern": "^[a-zA-Z0-9_-]{1,64}$",
+                        "type": "string"
+                      },
+                      "maxItems": 60,
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "name": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "category",
+                    "name",
+                    "factIds"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 60,
+                "type": "array"
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "facts",
+              "tags",
+              "summaryFactIds"
+            ],
+            "type": "object"
+          },
+          "profileId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting_for_parse",
+              "parsing",
+              "queued",
+              "analyzing",
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "profileId",
+          "status",
+          "attachment"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "DsiSessionCookie": {
+        "in": "cookie",
+        "name": "dsi_app_session",
+        "type": "apiKey"
       }
     }
   },
   "info": {
-    "description": "Versioned assistant, attachment, artifact, and HR screening handoff schemas.",
+    "description": "Versioned assistant handoff schemas and the dedicated resume profile session API.",
     "title": "DSI Assistant Contracts",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
-  "paths": {},
+  "paths": {
+    "/api/assistants/resume-analysis/profile-sessions": {
+      "post": {
+        "description": "Commit a draft with exactly one resume. Retry with the same clientRequestId and normalized input. Requires HR_RESUME_PROFILE_ENABLED=1 and HR_DOCUMENT_EXTRACTION_ENABLED=1.",
+        "operationId": "createResumeProfileSession",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateResumeProfileSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedResumeProfileSession"
+                }
+              }
+            },
+            "description": "Existing session reused"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedResumeProfileSession"
+                }
+              }
+            },
+            "description": "Session committed and queued for parsing"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Verified session required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Cross-origin request rejected"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Endpoint disabled or resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Draft state, content, or request key conflict"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Upload draft expired"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Request body too large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Unsupported request encoding"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "DsiSessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/assistants/resume-analysis/profile-sessions/{conversationId}": {
+      "get": {
+        "description": "Read current status and saved evidence from the owner-scoped session. Sent with Cache-Control: no-store.",
+        "operationId": "getResumeProfileSession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeProfileSession"
+                }
+              }
+            },
+            "description": "Profile session snapshot"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Verified session required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Endpoint disabled or resource unavailable"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantError"
+                }
+              }
+            },
+            "description": "Service temporarily unavailable"
+          }
+        },
+        "security": [
+          {
+            "DsiSessionCookie": []
+          }
+        ]
+      }
+    }
+  },
   "x-contract-id": "assistants.v1",
-  "x-status": "schemas-frozen-routes-planned"
+  "x-status": "resume-profile-routes-implemented"
 }

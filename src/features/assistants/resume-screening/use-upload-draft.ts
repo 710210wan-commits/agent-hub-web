@@ -36,13 +36,16 @@ export function useUploadDraft({
   client,
   createRequestId,
   jobDescriptionText,
+  singleResume = false,
 }: {
   assistantId: string;
   client: AssistantClient;
   createRequestId: () => string;
   jobDescriptionText?: string;
+  singleResume?: boolean;
 }) {
-  const { identityGeneration, invalidate } = useAuth();
+  const resumeLimit = singleResume ? 1 : MAX_RESUMES;
+  const { status, identityGeneration, invalidate } = useAuth();
   const [draftAttempt, setDraftAttempt] = useState(0);
   const [draft, setDraft] = useState<DraftState>({ kind: "preparing" });
   const [items, setItems] = useState<UploadDraftItem[]>([]);
@@ -51,6 +54,7 @@ export function useUploadDraft({
   const controllers = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
+    if (status !== "authenticated") return;
     const controller = new AbortController();
     setDraft({ kind: "preparing" });
     setItems([]);
@@ -66,7 +70,7 @@ export function useUploadDraft({
       setDraft({ kind: "error", message: localMessage(error, "无法准备上传，请稍后重试。") });
     });
     return () => controller.abort();
-  }, [assistantId, client, draftAttempt, identityGeneration, invalidate]);
+  }, [assistantId, client, draftAttempt, identityGeneration, invalidate, status]);
 
   useEffect(() => () => {
     for (const controller of controllers.current.values()) controller.abort();
@@ -108,9 +112,10 @@ export function useUploadDraft({
     }
     if (selected.length === 0) return;
     const existing = items.filter((item) => item.role === role).length;
-    const limit = role === "job_description" ? 1 : MAX_RESUMES;
+    const limit = role === "job_description" ? 1 : resumeLimit;
     if (existing + selected.length > limit) {
-      setValidationError(role === "job_description" ? "岗位描述只能上传 1 份。" : "最多上传 20 份简历。");
+      setValidationError(role === "job_description" ? "岗位描述只能上传 1 份。"
+        : singleResume ? "只可上传 1 份简历。" : "最多上传 20 份简历。");
       return;
     }
     const invalid = selected.find((file) => !validFile(file));
@@ -126,19 +131,30 @@ export function useUploadDraft({
     }));
     setItems((current) => [...current, ...next]);
     for (const item of next) void uploadItem(item);
-  }, [createRequestId, draft, items, uploadItem]);
+  }, [createRequestId, draft, items, resumeLimit, singleResume, uploadItem]);
 
   const retryFile = useCallback((localId: string) => {
     const item = items.find((value) => value.localId === localId && value.status === "failed");
     if (item) void uploadItem(item);
   }, [items, uploadItem]);
 
+  const restartDraft = useCallback(() => {
+    for (const controller of controllers.current.values()) controller.abort();
+    controllers.current.clear();
+    draftRequestId.current = createRequestId();
+    setDraft({ kind: "preparing" });
+    setItems([]);
+    setValidationError(undefined);
+    setDraftAttempt(value => value + 1);
+  }, [createRequestId]);
+
   const removeFile = useCallback(async (localId: string) => {
     const item = items.find((value) => value.localId === localId);
     if (!item || draft.kind !== "ready") return;
     controllers.current.get(localId)?.abort();
     if (!item.fileId) {
-      setItems((current) => current.filter((value) => value.localId !== localId));
+      if (singleResume) restartDraft();
+      else setItems((current) => current.filter((value) => value.localId !== localId));
       return;
     }
     const controller = new AbortController();
@@ -163,7 +179,7 @@ export function useUploadDraft({
     } finally {
       controllers.current.delete(localId);
     }
-  }, [client, draft, invalidate, items]);
+  }, [client, draft, invalidate, items, restartDraft, singleResume]);
 
   const counts = useMemo(() => ({
     total: items.length,
@@ -179,13 +195,14 @@ export function useUploadDraft({
     counts,
     validationError,
     canSubmit: draft.kind === "ready"
-      && (jobDescriptionText !== undefined
+      && (singleResume ? counts.jobDescriptions === 0 : jobDescriptionText !== undefined
         ? jobDescriptionText.length > 0 && counts.jobDescriptions === 0
         : counts.jobDescriptions === 1)
       && counts.resumes >= 1
-      && counts.resumes <= MAX_RESUMES
+      && counts.resumes <= resumeLimit
       && counts.ready === counts.total,
     retryDraft: () => setDraftAttempt((value) => value + 1),
+    restartDraft,
     addFiles,
     retryFile,
     removeFile,

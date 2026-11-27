@@ -140,6 +140,20 @@ describe("DailySessionHistory", () => {
     expect(screen.getAllByRole("link", { name: /旧决策会话/ })).not.toHaveLength(0);
   });
 
+  it("groups single-resume analyses and links to their dedicated history view", async () => {
+    const client = createClient();
+    vi.mocked(client.listConversations).mockResolvedValue({
+      conversations: [conversation(FIRST_ID, { title: "候选画像示例", assistantId: "resume-analysis", assistantVersion: 1 })],
+      nextCursor: null,
+    });
+    renderHistory(client);
+    const group = await screen.findByRole("list", { name: "单份简历分析会话" });
+    expect(within(group).getByRole("link", { name: /候选画像示例/ })).toHaveAttribute(
+      "href", `/chat?mode=1&assistant=resume-analysis&conversation=${FIRST_ID}`,
+    );
+    expect(within(await screen.findByRole("list", { name: "最近会话" })).getByText("单份简历分析")).toBeInTheDocument();
+  });
+
   it("keeps regular Recents after deleting the last resume-screening conversation", async () => {
     const client = createClient();
     vi.mocked(client.listConversations).mockResolvedValue({

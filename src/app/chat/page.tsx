@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { ChatPage } from "@/components/chat/chat-page";
 import { DailySessionView } from "@/components/chat/daily-session-view";
+import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import { AppShell } from "@/components/shell/app-shell";
 import { parseMode } from "@/config/modes";
 import type { MockRunScenario } from "@/features/chat/fixtures/default-run";
@@ -88,8 +89,10 @@ export default function ChatRoute() {
   );
 
   if (useCanonicalDaily && dailySessionClient) {
+    const title = assistantId === "resume-screening" ? "简历筛选助手"
+      : assistantId === RESUME_ANALYSIS_ID ? "单份简历分析" : dailyConversation ? "历史会话" : "新对话";
     return (
-      <AppShell title={assistantId === "resume-screening" ? "简历筛选助手" : dailyConversation ? "历史会话" : "新对话"}>
+      <AppShell title={title}>
         <div className="chat-page">
           <div className="chat-scroll-region daily-session-scroll-region">
             <DailySessionView

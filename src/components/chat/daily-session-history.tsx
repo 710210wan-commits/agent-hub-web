@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { LoadingState } from "@/components/states/loading-state";
@@ -154,7 +155,7 @@ function renderHistoryContent(input: {
                   <span className="history-item-copy">
                     <strong>{conversation.title || "未命名会话"}</strong>
                     <span className="daily-history-recent-kind">
-                      {conversation.assistantId === "resume-screening" ? "简历筛选助手" : "通用助手"}
+                      {historyGroups.find(group => group.id === (conversation.assistantId ?? null))?.label ?? "通用助手"}
                     </span>
                   </span>
                   <time dateTime={conversation.updatedAt}>{dateFormatter.format(new Date(conversation.updatedAt))}</time>
@@ -163,133 +164,18 @@ function renderHistoryContent(input: {
             ))}
           </ul>
         </section>
-        {store.conversations.some((conversation) => conversation.assistantId === "resume-screening") ? (
-          <section className="daily-history-group">
-            <h2>简历筛选助手</h2>
-            <ul aria-label="简历筛选助手会话" className="history-list">
-              {store.conversations.filter(conversation => conversation.assistantId === "resume-screening").map((conversation) => (
-            <li className="daily-history-item" key={conversation.conversationId}>
-              {input.editingId === conversation.conversationId ? (
-                <form className="daily-history-rename" onSubmit={input.submitRename}>
-                  <label>
-                    <span className="sr-only">会话标题</span>
-                    <input
-                      aria-label="会话标题"
-                      autoFocus
-                      maxLength={200}
-                      onChange={(event) => input.setDraftTitle(event.target.value)}
-                      required
-                      value={input.draftTitle}
-                    />
-                  </label>
-                  <button
-                    className="primary-button"
-                    disabled={store.renamingId === conversation.conversationId}
-                    type="submit"
-                  >
-                    保存
-                  </button>
-                  <button className="text-button" onClick={input.cancelRename} type="button">
-                    取消
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <Link
-                    className="history-item daily-history-link"
-                    href={conversationHref(conversation)}
-                  >
-                    <Clock3 aria-hidden="true" size={17} />
-                    <span className="history-item-copy">
-                      <strong>{conversation.title || "未命名会话"}</strong>
-                    </span>
-                    <time dateTime={conversation.updatedAt}>
-                      {dateFormatter.format(new Date(conversation.updatedAt))}
-                    </time>
-                  </Link>
-                  <button
-                    aria-label={`重命名 ${conversation.title || "未命名会话"}`}
-                    className="daily-history-rename-button"
-                    disabled={Boolean(store.deletingId)}
-                    onClick={() => input.startRename(conversation)}
-                    type="button"
-                  >
-                    <Pencil aria-hidden="true" size={14} />
-                  </button>
-                  <button
-                    aria-label={`删除 ${conversation.title || "未命名会话"}`}
-                    className="daily-history-rename-button daily-history-delete-button"
-                    disabled={Boolean(store.deletingId) || Boolean(store.renamingId)}
-                    onClick={() => input.removeConversation(conversation)}
-                    type="button"
-                  >
-                    <Trash2 aria-hidden="true" size={14} />
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-            </ul>
-          </section>
-        ) : null}
-        {store.conversations.some((conversation) => !conversation.assistantId) ? (
-          <section className="daily-history-group">
-            <h2>通用助手</h2>
-            <ul aria-label="决策历史会话" className="history-list">
-              {store.conversations.filter(conversation => !conversation.assistantId).map((conversation) => (
-                <li className="daily-history-item" key={conversation.conversationId}>
-                  {input.editingId === conversation.conversationId ? (
-                    <form className="daily-history-rename" onSubmit={input.submitRename}>
-                      <label>
-                        <span className="sr-only">会话标题</span>
-                        <input
-                          aria-label="会话标题"
-                          autoFocus
-                          maxLength={200}
-                          onChange={(event) => input.setDraftTitle(event.target.value)}
-                          required
-                          value={input.draftTitle}
-                        />
-                      </label>
-                      <button className="primary-button" disabled={store.renamingId === conversation.conversationId} type="submit">保存</button>
-                      <button className="text-button" onClick={input.cancelRename} type="button">取消</button>
-                    </form>
-                  ) : (
-                    <>
-                      <Link className="history-item daily-history-link" href={conversationHref(conversation)}>
-                        <Clock3 aria-hidden="true" size={17} />
-                        <span className="history-item-copy">
-                          <strong>{conversation.title || "未命名会话"}</strong>
-                        </span>
-                        <time dateTime={conversation.updatedAt}>
-                          {dateFormatter.format(new Date(conversation.updatedAt))}
-                        </time>
-                      </Link>
-                      <button
-                        aria-label={`重命名 ${conversation.title || "未命名会话"}`}
-                        className="daily-history-rename-button"
-                        disabled={Boolean(store.deletingId)}
-                        onClick={() => input.startRename(conversation)}
-                        type="button"
-                      >
-                        <Pencil aria-hidden="true" size={14} />
-                      </button>
-                      <button
-                        aria-label={`删除 ${conversation.title || "未命名会话"}`}
-                        className="daily-history-rename-button daily-history-delete-button"
-                        disabled={Boolean(store.deletingId) || Boolean(store.renamingId)}
-                        onClick={() => input.removeConversation(conversation)}
-                        type="button"
-                      >
-                        <Trash2 aria-hidden="true" size={14} />
-                      </button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        {historyGroups.map(group => {
+          const items = store.conversations.filter(conversation => group.id === null
+            ? !conversation.assistantId : conversation.assistantId === group.id);
+          return items.length > 0 ? (
+            <section className="daily-history-group" key={group.label}>
+              <h2>{group.label}</h2>
+              <ul aria-label={group.listLabel} className="history-list">
+                {items.map(conversation => <HistoryRow key={conversation.conversationId} conversation={conversation} input={input} />)}
+              </ul>
+            </section>
+          ) : null;
+        })}
         </>
       )}
       {store.nextCursor ? (
@@ -310,6 +196,67 @@ function renderHistoryContent(input: {
         </div>
       ) : null}
     </>
+  );
+}
+
+const historyGroups = [
+  { id: "resume-screening", label: "简历筛选助手", listLabel: "简历筛选助手会话" },
+  { id: RESUME_ANALYSIS_ID, label: "单份简历分析", listLabel: "单份简历分析会话" },
+  { id: null, label: "通用助手", listLabel: "决策历史会话" },
+];
+
+function HistoryRow({ conversation, input }: {
+  conversation: ConversationMetadata;
+  input: Parameters<typeof renderHistoryContent>[0];
+}) {
+  const { store } = input;
+  const title = conversation.title || "未命名会话";
+  return (
+    <li className="daily-history-item">
+      {input.editingId === conversation.conversationId ? (
+        <form className="daily-history-rename" onSubmit={input.submitRename}>
+          <label>
+            <span className="sr-only">会话标题</span>
+            <input
+              aria-label="会话标题"
+              autoFocus
+              maxLength={200}
+              onChange={event => input.setDraftTitle(event.target.value)}
+              required
+              value={input.draftTitle}
+            />
+          </label>
+          <button className="primary-button" disabled={store.renamingId === conversation.conversationId} type="submit">保存</button>
+          <button className="text-button" onClick={input.cancelRename} type="button">取消</button>
+        </form>
+      ) : (
+        <>
+          <Link className="history-item daily-history-link" href={conversationHref(conversation)}>
+            <Clock3 aria-hidden="true" size={17} />
+            <span className="history-item-copy"><strong>{title}</strong></span>
+            <time dateTime={conversation.updatedAt}>{dateFormatter.format(new Date(conversation.updatedAt))}</time>
+          </Link>
+          <button
+            aria-label={`重命名 ${title}`}
+            className="daily-history-rename-button"
+            disabled={Boolean(store.deletingId)}
+            onClick={() => input.startRename(conversation)}
+            type="button"
+          >
+            <Pencil aria-hidden="true" size={14} />
+          </button>
+          <button
+            aria-label={`删除 ${title}`}
+            className="daily-history-rename-button daily-history-delete-button"
+            disabled={Boolean(store.deletingId) || Boolean(store.renamingId)}
+            onClick={() => input.removeConversation(conversation)}
+            type="button"
+          >
+            <Trash2 aria-hidden="true" size={14} />
+          </button>
+        </>
+      )}
+    </li>
   );
 }
 

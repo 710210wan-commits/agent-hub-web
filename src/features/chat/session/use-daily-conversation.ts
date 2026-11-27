@@ -1,5 +1,6 @@
 "use client";
 
+import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import type { PendingDailySend } from "./daily-conversation-reducer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { snapshotCapabilitySelection, type CapabilitySelection } from "../capabilities/contracts";
@@ -222,6 +223,7 @@ export function useDailyConversation({
     ) => {
       const installed = commit({ type: "snapshot.install", snapshot });
       installDisplayedOutput(installed.activeOutput);
+      if (snapshot.conversation.assistantId === RESUME_ANALYSIS_ID) return snapshot.lastEventSeq;
       const future = await recoverRange(
         id,
         snapshot.lastEventSeq,
@@ -364,7 +366,7 @@ export function useDailyConversation({
             controller,
             snapshot,
           );
-          if (!isCurrent(generation, epoch, id, controller)) return;
+          if (!isCurrent(generation, epoch, id, controller) || snapshot.conversation.assistantId === RESUME_ANALYSIS_ID) return;
           void consumeStream(
             id,
             streamAfter,

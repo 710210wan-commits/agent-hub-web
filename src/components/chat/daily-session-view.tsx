@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { AssistantClient } from "@/features/assistants/api/assistant-client";
+import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
+import { ResumeAnalysisSession } from "@/features/assistants/resume-analysis/session-view";
 import { defaultDailyCapabilityClient, useDailyCapabilities, type DailyCapabilityClient } from "@/features/chat/capabilities/use-daily-capabilities";
 import {
   createHrScreeningClient,
@@ -36,12 +39,14 @@ export function DailySessionView({
   onConversationResolved,
   capabilityClient = defaultDailyCapabilityClient,
   hrClient,
+  profileClient,
 }: {
   client: DailySessionClient;
   conversationId?: string;
   onConversationResolved?(conversationId: string): void;
   capabilityClient?: DailyCapabilityClient;
   hrClient?: HrScreeningClient;
+  profileClient?: Pick<AssistantClient, "getResumeProfileSession">;
 }) {
   const auth = useDailySessionAuthBridge();
   if (!auth.enabled) return <DailySessionAuthNotice />;
@@ -54,6 +59,7 @@ export function DailySessionView({
       conversationId={conversationId}
       identityGeneration={auth.identityGeneration}
       hrClient={hrClient}
+      profileClient={profileClient}
       onAuthRequired={auth.onAuthRequired}
       onConversationResolved={onConversationResolved}
     />
@@ -66,6 +72,7 @@ function AuthenticatedDailySessionView({
   conversationId,
   identityGeneration,
   hrClient: hrClientOverride,
+  profileClient,
   onAuthRequired,
   onConversationResolved,
 }: {
@@ -74,6 +81,7 @@ function AuthenticatedDailySessionView({
   conversationId?: string;
   identityGeneration: number;
   hrClient?: HrScreeningClient;
+  profileClient?: Pick<AssistantClient, "getResumeProfileSession">;
   onAuthRequired(): void;
   onConversationResolved?(conversationId: string): void;
 }) {
@@ -86,7 +94,10 @@ function AuthenticatedDailySessionView({
   });
   const [input, setInput] = useState("");
   const [selection, setSelection] = useState(createEmptySelection);
-  const capabilities = useDailyCapabilities(capabilityClient, identityGeneration, onAuthRequired);
+  const conversation = controller.state.conversation;
+  const isProfile = conversation?.assistantId === RESUME_ANALYSIS_ID;
+  const capabilities = useDailyCapabilities(capabilityClient, identityGeneration, onAuthRequired,
+    !conversationId || Boolean(conversation && !isProfile));
   const hrClient = useMemo(() => hrClientOverride ?? createHrScreeningClient(), [hrClientOverride]);
   const hrConversationId = controller.state.conversation?.assistantId === "resume-screening"
     ? controller.state.conversation.conversationId : undefined;
@@ -139,6 +150,10 @@ function AuthenticatedDailySessionView({
         </button>
       </div>
     );
+  }
+
+  if (isProfile && conversation) {
+    return <ResumeAnalysisSession client={profileClient} conversationId={conversation.conversationId} title={conversation.title} />;
   }
 
   const submit = () => {

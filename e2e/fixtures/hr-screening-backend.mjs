@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { handleResumeAnalysisPreview, resumeAnalysisAssistant, resumeAnalysisPreviewEnabled } from "./resume-analysis-preview.mjs";
 
 const assistant = {
   id: "resume-screening",
@@ -29,13 +30,15 @@ export async function handleHrRequest(input) {
   const { request, response, url } = input;
   const path = url.pathname;
   if (request.method === "GET" && path === "/api/assistants") {
-    input.sendJson(response, 200, { assistants: [assistant] });
+    const assistants = resumeAnalysisPreviewEnabled ? [assistant, resumeAnalysisAssistant] : [assistant];
+    input.sendJson(response, 200, { assistants });
     return true;
   }
   if (request.method === "GET" && path === "/api/assistants/resume-screening") {
     input.sendJson(response, 200, { assistant });
     return true;
   }
+  if (resumeAnalysisPreviewEnabled && await handleResumeAnalysisPreview(input, drafts)) return true;
   if (path.startsWith("/api/upload-drafts")) {
     await handleDraft(input);
     return true;
@@ -64,6 +67,7 @@ async function handleDraft(input) {
     const draft = {
       draftId: randomUUID(),
       assistantId: body.assistantId,
+      owner: input.userKey,
       requestId: body.clientRequestId,
       status: "open",
       expiresAt: "2030-01-01T00:00:00.000Z",

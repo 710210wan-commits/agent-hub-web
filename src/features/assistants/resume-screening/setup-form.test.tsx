@@ -50,6 +50,8 @@ function makeClient(overrides: Partial<AssistantClient> = {}): AssistantClient {
       fileId: crypto.randomUUID(), role, name: item.name, contentType: item.type, sizeBytes: item.size,
     })),
     removeDraftFile: vi.fn().mockResolvedValue(undefined),
+    createResumeProfileSession: vi.fn(),
+    getResumeProfileSession: vi.fn(),
     createAssistantConversation: vi.fn().mockResolvedValue({
       conversationId: ids[1],
       reused: false,
