@@ -219,6 +219,31 @@ function AuthStatusProbe() {
 }
 
 describe("DailySessionView", () => {
+  it("opens a saved resume profile from authorized history without chat, SSE or capabilities", async () => {
+    const client = makeClient({
+      loadSnapshot: vi.fn(async () => ({
+        ...snapshot(),
+        conversation: metadata({ assistantId: "resume-analysis", assistantVersion: 1, title: "已保存的画像" }),
+      })),
+    });
+    const capabilityClient = { getCatalog: vi.fn() };
+    const profileClient = {
+      getResumeProfileSession: vi.fn().mockResolvedValue({
+        profileId: "10000000-0000-4000-8000-000000000003", conversationId, status: "parsing",
+        attachment: { fileId: "10000000-0000-4000-8000-000000000004", role: "resume",
+          contentType: "application/pdf", name: "历史样例.pdf", sizeBytes: 2_048 },
+      }),
+    };
+    render(<AuthProvider client={makeAuthClient()}><DailySessionView client={client}
+      conversationId={conversationId} capabilityClient={capabilityClient} profileClient={profileClient} /></AuthProvider>);
+    expect(await screen.findByText("正在解析简历")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "已保存的画像" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(client.listEvents).not.toHaveBeenCalled();
+    expect(client.streamEvents).not.toHaveBeenCalled();
+    expect(capabilityClient.getCatalog).not.toHaveBeenCalled();
+  });
+
   it("locks generic capabilities for HR and starts screening through the Daily controller", async () => {
     const client = makeClient({
       loadSnapshot: vi.fn(async () => ({

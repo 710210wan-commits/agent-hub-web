@@ -31,8 +31,8 @@ describe("verifyPinnedConversationSchema", () => {
       contractId: "conversation.v1",
       operationCount: 19,
       schemaVersion: "0.2.0",
-      sha256: "750937c87505e0009f5087cf942156cfe6a977fda5757a3790f6115c56e1ede9",
-      sourceCommit: "79da88b14f5385e21c3752655dd43907cccc3a4e",
+      sha256: "68ccd88c0831fdf9886518164644cc12d68705f60fb837ec1b229029f3ed3ca4",
+      sourceCommit: "d2b076e4cec3d2810793c6b00ece1d4091f881f4",
       sourcePath: "api/openapi/conversation.v1.json",
       sourceRepository: "DSI",
     });

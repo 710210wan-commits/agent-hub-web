@@ -11,6 +11,8 @@ import {
   isAssistantClientError,
 } from "@/features/assistants/api/assistant-client";
 import type { AssistantDefinition } from "@/features/assistants/contracts/generated";
+import { ResumeAnalysisSetupForm } from "@/features/assistants/resume-analysis/setup-form";
+import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import { ResumeScreeningSetupForm } from "@/features/assistants/resume-screening/setup-form";
 import { useAuth } from "@/providers/auth-provider";
 
@@ -24,27 +26,29 @@ export default function AssistantDetailPage() {
   const assistantId = Array.isArray(params.assistantId) ? params.assistantId[0] : params.assistantId;
   const client = useMemo(() => createAssistantClient(), []);
   const { identityGeneration, invalidate } = useAuth();
-  const [state, setState] = useState<State>({ kind: "loading" });
+  const requestKey = `${identityGeneration}:${assistantId}`;
+  const [result, setResult] = useState<{ key: string; state: State }>();
+  const state = result?.key === requestKey ? result.state : { kind: "loading" as const };
 
   useEffect(() => {
     const controller = new AbortController();
     client.getAssistant(assistantId, controller.signal).then((assistant) => {
-      if (!controller.signal.aborted) setState({ kind: "ready", assistant });
+      if (!controller.signal.aborted) setResult({ key: requestKey, state: { kind: "ready", assistant } });
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (isAssistantClientError(error) && error.status === 401) {
         invalidate();
         return;
       }
-      setState({
+      setResult({ key: requestKey, state: {
         kind: "error",
         message: isAssistantClientError(error) && error.status === 403
           ? "权限不足，无法查看此助手。"
           : "助手加载失败，请稍后重试。",
-      });
+      } });
     });
     return () => controller.abort();
-  }, [assistantId, client, identityGeneration, invalidate]);
+  }, [assistantId, client, invalidate, requestKey]);
 
   return (
     <AppShell title="助手广场">
@@ -54,7 +58,10 @@ export default function AssistantDetailPage() {
         {state.kind === "ready" && state.assistant.id === "resume-screening" ? (
           <ResumeScreeningSetupForm assistant={state.assistant} client={client} />
         ) : null}
-        {state.kind === "ready" && state.assistant.id !== "resume-screening" ? (
+        {state.kind === "ready" && state.assistant.id === RESUME_ANALYSIS_ID ? (
+          <ResumeAnalysisSetupForm key={identityGeneration} assistant={state.assistant} client={client} />
+        ) : null}
+        {state.kind === "ready" && !["resume-screening", RESUME_ANALYSIS_ID].includes(state.assistant.id) ? (
           <InlineError message="此助手的设置页尚未接入。" />
         ) : null}
       </div>

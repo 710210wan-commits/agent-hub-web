@@ -32,6 +32,8 @@ function client(overrides: Partial<AssistantClient> = {}): AssistantClient {
     uploadDraftFile: vi.fn(),
     removeDraftFile: vi.fn(),
     createAssistantConversation: vi.fn(),
+    createResumeProfileSession: vi.fn(),
+    getResumeProfileSession: vi.fn(),
     ...overrides,
   };
 }
