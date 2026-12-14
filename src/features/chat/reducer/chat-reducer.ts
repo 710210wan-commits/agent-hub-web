@@ -21,6 +21,7 @@ export type ChatAction =
       type: "session.load.success";
       sessionId: string;
       messages: ChatMessage[];
+      noticesByMessageId?: Record<string, string[]>;
     }
   | { type: "session.load.not-found" }
   | { type: "session.load.failed"; message: string }
@@ -66,6 +67,12 @@ function applyStreamEvent(
           completedStepCount:
             event.completedStepCount ?? state.run.completedStepCount,
         },
+      };
+    case "notice.add":
+      // Persistent notice: not cleared by answer.done, only by the next submit.
+      return {
+        ...state,
+        run: { ...state.run, notices: [...state.run.notices, event.label] },
       };
     case "answer.delta":
       return {
@@ -140,6 +147,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           assistantMessageId: action.assistantMessageId,
           activity: null,
           notice: null,
+          notices: [],
           completedStepCount: 0,
         },
       };
@@ -161,6 +169,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           runId: null,
           activity: null,
           notice: null,
+          notices: [],
           completedStepCount: 0,
         },
       };
@@ -187,6 +196,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         messages: [...action.messages],
+        noticesByMessageId: action.noticesByMessageId ?? {},
         sessionId: action.sessionId,
         sessionStatus: "ready",
         sessionError: null,
@@ -195,6 +205,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         messages: [],
+        noticesByMessageId: {},
         sessionId: null,
         sessionStatus: "not-found",
         sessionError: "会话不存在或已删除",
@@ -203,6 +214,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         messages: [],
+        noticesByMessageId: {},
         sessionStatus: "failed",
         sessionError: action.message,
       };

@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DailySessionAuthGate } from "@/components/chat/daily-session-auth-gate";
-import { DailySessionAuthProvider } from "@/features/chat/session/daily-session-auth-provider";
+import type { GlobalAuthClient } from "@/features/auth/global-auth-client";
 import {
   DailySessionClientError,
   type DailySessionClient,
 } from "@/features/chat/transports/daily-session-client";
 import type { ConversationMetadata } from "@/features/chat/transports/daily-session-contract";
+import { AuthProvider, useAuth } from "@/providers/auth-provider";
 
 import { DailySessionHistory } from "./daily-session-history";
 
@@ -41,15 +41,7 @@ function conversation(
 
 function createClient(): DailySessionClient {
   return {
-    getAuthStatus: vi.fn().mockResolvedValue({
-      enabled: true,
-      xiaozhiUrl: "http://xiaozhi.local",
-      user: {
-        id: "user-1",
-        displayName: "测试用户",
-        sessionExpiresAt: "2026-11-10T00:00:00.000Z",
-      },
-    }),
+    getAuthStatus: vi.fn().mockResolvedValue({ enabled: false, xiaozhiUrl: "http://xiaozhi.local" }),
     login: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     listConversations: vi.fn().mockResolvedValue({
@@ -63,13 +55,41 @@ function createClient(): DailySessionClient {
   };
 }
 
-function renderHistory(client: DailySessionClient) {
+function createAuthClient(
+  overrides: Partial<GlobalAuthClient> = {},
+): GlobalAuthClient {
+  return {
+    getAuthStatus: vi.fn().mockResolvedValue({
+      enabled: true,
+      user: { id: "user-1", displayName: "测试用户" },
+    }),
+    login: vi.fn(),
+    loginDemo: vi.fn(),
+    logout: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+}
+
+function AuthProbe() {
+  const { status } = useAuth();
+  return <span data-testid="auth-status">{status}</span>;
+}
+
+function renderHistory(
+  client: DailySessionClient,
+  authClient: GlobalAuthClient = createAuthClient(),
+) {
   return render(
-    <DailySessionAuthProvider client={client}>
-      <DailySessionAuthGate>
-        <DailySessionHistory client={client} />
-      </DailySessionAuthGate>
-    </DailySessionAuthProvider>,
+    <AuthProvider client={authClient}>
+      <AuthProbe />
+      <DailySessionHistory client={client} />
+    </AuthProvider>,
+  );
+}
+
+async function waitForAuthenticated() {
+  await waitFor(() =>
+    expect(screen.getByTestId("auth-status").textContent).toBe("authenticated"),
   );
 }
 
@@ -100,7 +120,7 @@ describe("DailySessionHistory", () => {
       });
 
     renderHistory(client);
-    await screen.findByText("测试用户");
+    await waitForAuthenticated();
     expect(screen.getByRole("status")).toHaveTextContent("正在加载日常历史");
 
     await act(async () => {
@@ -234,7 +254,7 @@ describe("DailySessionHistory", () => {
     expect(await screen.findByRole("link", { name: /第二页/ })).toBeInTheDocument();
   });
 
-  it("returns to the login gate when history pagination expires", async () => {
+  it("完整登录态下分页 401 触发全局失效并回到登录引导", async () => {
     const client = createClient();
     vi.mocked(client.listConversations)
       .mockResolvedValueOnce({
@@ -253,18 +273,28 @@ describe("DailySessionHistory", () => {
     await screen.findByRole("link", { name: /边境态势分析/ });
     fireEvent.click(screen.getByRole("button", { name: "加载更多" }));
 
-    expect(
-      await screen.findByRole("heading", { name: "登录日常会话" }),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("auth-status").textContent).toBe("anonymous"),
+    );
+    expect(await screen.findByText("登录后使用历史会话")).toBeInTheDocument();
     expect(screen.queryByText("边境态势分析")).not.toBeInTheDocument();
   });
 
-  it("logs out through the authenticated boundary", async () => {
+  it("演示态渲染登录引导且不请求后端", async () => {
     const client = createClient();
-    renderHistory(client);
+    renderHistory(
+      client,
+      createAuthClient({
+        getAuthStatus: vi.fn().mockResolvedValue({ enabled: false }),
+      }),
+    );
 
-    fireEvent.click(await screen.findByRole("button", { name: "退出登录" }));
-    await waitFor(() => expect(client.logout).toHaveBeenCalledOnce());
-    expect(await screen.findByRole("heading", { name: "登录日常会话" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("auth-status").textContent).toBe("demo"),
+    );
+    expect(await screen.findByText("登录后使用历史会话")).toBeInTheDocument();
+    expect(client.listConversations).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("用户名")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("密码")).not.toBeInTheDocument();
   });
 });

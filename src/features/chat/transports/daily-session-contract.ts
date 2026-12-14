@@ -62,6 +62,11 @@ export const ConversationMetadataSchema = z.strictObject({
   lastTurnIndex: ConversationSequenceSchema,
   createdAt: timestamp,
   updatedAt: timestamp,
+  // 后端投影会附加助手快照字段（assistantId/assistantVersion/assistantConfig），
+  // 未启用助手体系的会话为 null；老版本后端可能不下发这些键。
+  assistantId: z.string().nullable().optional(),
+  assistantVersion: z.number().int().nullable().optional(),
+  assistantConfig: z.unknown().nullable().optional(),
 });
 
 export const ConversationActiveTurnSchema = z.strictObject({
@@ -84,6 +89,8 @@ export const ConversationMessageSchema = z.strictObject({
   status: z.literal("committed"),
   artifactRefs: z.array(z.unknown()),
   createdAt: timestamp,
+  // 后端消息投影会附带能力选择快照（未选择能力时为 null）。
+  capabilitySelection: z.unknown().nullable().optional(),
 });
 
 const pageFields = {
@@ -97,6 +104,8 @@ export const ConversationMessagePageSchema = z.strictObject(pageFields);
 export const ConversationSnapshotSchema = z.strictObject({
   conversation: ConversationMetadataSchema,
   activeTurn: ConversationActiveTurnSchema.nullable(),
+  // 后端快照会附带运行中任务的部分输出（无进行中的输出时为 null）。
+  partialOutput: z.unknown().nullable().optional(),
   ...pageFields,
 });
 
@@ -139,6 +148,8 @@ export const DailySessionUserSchema = z.strictObject({
   id: z.string().min(1),
   displayName: z.string().min(1),
   sessionExpiresAt: timestamp,
+  // Current auth routes include capabilities in the public user DTO.
+  capabilities: z.array(z.string()).optional(),
 });
 
 export const DailySessionAuthStatusSchema = z.discriminatedUnion("enabled", [

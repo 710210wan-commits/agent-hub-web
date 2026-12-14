@@ -3,15 +3,15 @@
 import { Clock3, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { LoadingState } from "@/components/states/loading-state";
-import { useDailySessionAuth } from "@/features/chat/session/daily-session-auth-provider";
 import { useDailySessionStore } from "@/features/chat/session/daily-session-store";
 import type { DailySessionClient } from "@/features/chat/transports/daily-session-client";
 import type { ConversationMetadata } from "@/features/chat/transports/daily-session-contract";
+import { useAuth } from "@/providers/auth-provider";
 
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
   year: "numeric",
@@ -23,9 +23,35 @@ const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
 });
 
 export function DailySessionHistory({ client }: { client: DailySessionClient }) {
-  const auth = useDailySessionAuth();
-  const store = useDailySessionStore(client, auth.identityGeneration, {
-    onAuthRequired: auth.invalidate,
+  const { status } = useAuth();
+  // 统一登录态（Task 7）：完整登录才请求持久会话；演示态页面内引导，
+  // anonymous/checking 由根布局 AuthBoundary 接管，这里同样落引导。
+  if (status !== "authenticated") {
+    return (
+      <section className="daily-history">
+        <EmptyState
+          description="历史持久会话需要使用完整账号登录后查看"
+          title="登录后使用历史会话"
+        />
+      </section>
+    );
+  }
+  return <DailySessionHistoryContent client={client} />;
+}
+
+function DailySessionHistoryContent({ client }: { client: DailySessionClient }) {
+  const { identityGeneration, status, invalidate } = useAuth();
+  // 401 分流（与知识库桥接同一口径）：按调用时刻的真实状态判断，
+  // 仅完整登录态的会话失效才 invalidate 全局回登录页。
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  const onAuthRequired = useCallback(() => {
+    if (statusRef.current === "authenticated") invalidate();
+  }, [invalidate]);
+  const store = useDailySessionStore(client, identityGeneration, {
+    onAuthRequired,
   });
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);

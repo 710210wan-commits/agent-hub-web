@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { GlobalAuthClient } from "@/features/auth/global-auth-client";
 import { AuthProvider } from "@/providers/auth-provider";
 import { ModeProvider } from "@/providers/mode-provider";
 
@@ -24,6 +25,12 @@ const mocks = vi.hoisted(() => {
     loadMessages: vi.fn(),
     renameConversation,
   };
+  const authClient = {
+    getAuthStatus: vi.fn(),
+    login: vi.fn(),
+    loginDemo: vi.fn(),
+    logout: vi.fn(),
+  };
   return {
     search: "mode=work",
     push: vi.fn(),
@@ -36,6 +43,7 @@ const mocks = vi.hoisted(() => {
     createConversation,
     renameConversation,
     dailyClient,
+    authClient,
     createDailySessionClient: vi.fn(() => dailyClient),
     createXiaozhiTransport: vi.fn(() => ({
       kind: "xiaozhi" as const,
@@ -67,7 +75,7 @@ vi.mock("@/features/chat/transports/daily-session-client", async (importOriginal
 
 function renderPage() {
   return render(
-    <AuthProvider>
+    <AuthProvider client={mocks.authClient as GlobalAuthClient}>
       <ModeProvider>
         <HistoryPage />
       </ModeProvider>
@@ -103,6 +111,13 @@ describe("HistoryPage", () => {
       },
     });
     mocks.logout.mockReset().mockResolvedValue(undefined);
+    mocks.authClient.getAuthStatus.mockReset().mockResolvedValue({
+      enabled: true,
+      user: { id: "daily-user", displayName: "日常用户" },
+    });
+    mocks.authClient.login.mockReset();
+    mocks.authClient.loginDemo.mockReset();
+    mocks.authClient.logout.mockReset().mockResolvedValue(undefined);
     mocks.listConversations.mockReset().mockResolvedValue({
       conversations: [],
       nextCursor: null,
@@ -217,7 +232,7 @@ describe("HistoryPage", () => {
 
     mocks.search = "mode=daily";
     view.rerender(
-      <AuthProvider>
+      <AuthProvider client={mocks.authClient as GlobalAuthClient}>
         <ModeProvider>
           <HistoryPage />
         </ModeProvider>

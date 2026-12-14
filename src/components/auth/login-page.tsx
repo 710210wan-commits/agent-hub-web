@@ -16,8 +16,8 @@ import { useAuth } from "@/providers/auth-provider";
  */
 export function LoginPage() {
   const { login, loginDemo, status, errorMessage } = useAuth();
-  // 预填 xiaozhi 本地部署默认账号（seed_admin：uid=admin / admin123），便于一键登录
-  const [username, setUsername] = useState("admin");
+  // 预填 xiaozhi 远程部署默认管理员账号，便于一键登录
+  const [username, setUsername] = useState("admin@wangxiaozhi.local");
   const [password, setPassword] = useState("admin123");
   const [localError, setLocalError] = useState("");
 

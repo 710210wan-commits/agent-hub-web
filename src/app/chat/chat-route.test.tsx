@@ -190,20 +190,56 @@ describe("ChatRoute", () => {
     expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
   });
 
-  it("routes a daily conversation to the read-only Session client", async () => {
+  it("loads a daily conversation into the interactive chat for continuation", async () => {
     mocks.search =
       "mode=daily&conversation=10000000-0000-4000-8000-000000000001";
+    mocks.dailyLoadSession.mockResolvedValue({
+      session: {
+        id: "10000000-0000-4000-8000-000000000001",
+        title: "日常历史",
+        updatedAt: 2,
+        isPinned: false,
+      },
+      messages: [
+        { id: "m1", role: "user", content: "历史问题", createdAt: 1 },
+        { id: "m2", role: "assistant", content: "日常持久回答", createdAt: 2 },
+      ],
+    });
     renderRoute();
 
     expect(await screen.findByText("日常持久回答")).toBeInTheDocument();
-    expect(mocks.loadSnapshot).toHaveBeenCalledWith(
+    expect(mocks.dailyLoadSession).toHaveBeenCalledWith(
       "10000000-0000-4000-8000-000000000001",
       expect.any(AbortSignal),
     );
-    expect(mocks.createChatTransport).not.toHaveBeenCalled();
-    expect(mocks.dailyLoadSession).not.toHaveBeenCalled();
-    expect(screen.queryByRole("textbox", { name: "消息" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "发送" })).not.toBeInTheDocument();
+    expect(mocks.loadSnapshot).not.toHaveBeenCalled();
+    expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "消息" })).toBeInTheDocument();
+  });
+
+  it("replaces draft URL with the newly persisted daily conversation", async () => {
+    mocks.search = "mode=daily&draft=nonce-daily";
+    vi.mocked(mocks.dailyTransport.createRun).mockResolvedValueOnce({
+      runId: "daily-run",
+      sessionId: "10000000-0000-4000-8000-000000000001",
+    });
+    renderRoute();
+    fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
+      target: { value: "分析风险" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    const replaced = new URL(
+      String(mocks.replace.mock.calls[0]?.[0]),
+      "https://agent-hub.test",
+    );
+    expect(replaced.pathname).toBe("/chat");
+    expect(replaced.searchParams.get("mode")).toBe("daily");
+    expect(replaced.searchParams.get("conversation")).toBe(
+      "10000000-0000-4000-8000-000000000001",
+    );
+    expect(replaced.searchParams.has("draft")).toBe(false);
   });
 
   it("never lets the E2E real-backend override replace work transport", () => {

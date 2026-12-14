@@ -121,6 +121,7 @@ export function useChatController(
           type: "session.load.success",
           sessionId: loaded.session.id,
           messages: loaded.messages,
+          noticesByMessageId: loaded.noticesByMessageId,
         });
       })
       .catch((error: unknown) => {

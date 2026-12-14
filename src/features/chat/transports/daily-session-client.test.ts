@@ -65,6 +65,28 @@ describe("daily Session client", () => {
     ).toThrow("API 地址必须是同源路径");
   });
 
+  it("accepts conversation metadata extended with assistant snapshot fields", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        conversations: [
+          {
+            ...metadata,
+            assistantId: "daily-assistant",
+            assistantVersion: 3,
+            assistantConfig: { id: "daily-assistant", model: "deepseek-flash" },
+          },
+        ],
+        nextCursor: null,
+      }),
+    );
+    const client = createDailySessionClient({ fetchFn });
+
+    await expect(client.listConversations()).resolves.toMatchObject({
+      conversations: [{ conversationId, assistantId: "daily-assistant" }],
+      nextCursor: null,
+    });
+  });
+
   it("lists only daily agent-loop conversations with an opaque cursor", async () => {
     const fetchFn = vi
       .fn<typeof fetch>()
@@ -124,6 +146,27 @@ describe("daily Session client", () => {
         agentKey: "agent-loop",
         title: "新的持久会话",
       }),
+    });
+  });
+
+  it("accepts a snapshot extended with partialOutput and message capabilitySelection", async () => {
+    // Current backend snapshot responses include partialOutput at the top
+    // level and capabilitySelection on each message; both may be null.
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({
+        conversation: metadata,
+        activeTurn: null,
+        partialOutput: null,
+        messages: [{ ...message, capabilitySelection: null }],
+        nextCursor: null,
+        lastEventSeq: "2",
+      }),
+    );
+    const client = createDailySessionClient({ fetchFn });
+
+    await expect(client.loadSnapshot(conversationId)).resolves.toMatchObject({
+      conversation: { conversationId },
+      messages: [{ messageId }],
     });
   });
 
@@ -206,6 +249,31 @@ describe("daily Session client", () => {
       url: "/agent-api/auth/xiaozhi-status",
       init: { method: "GET", credentials: "same-origin" },
     });
+  });
+
+  it("accepts a login user extended with capabilities", async () => {
+    // Current backend auth routes include capabilities in the public user;
+    // the strict DTO must tolerate it instead of failing the login gate.
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          user: { ...user, capabilities: ["conversation.use", "kb.manage"] },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          enabled: true,
+          xiaozhiUrl: "http://127.0.0.1:5050/xiaozhi",
+          user: { ...user, capabilities: ["conversation.use", "kb.manage"] },
+        }),
+      );
+    const client = createDailySessionClient({ fetchFn });
+
+    await expect(
+      client.login({ username: "alice", password: "private-password" }),
+    ).resolves.toMatchObject({ id: user.id, displayName: user.displayName });
   });
 
   it("logs in directly then rechecks the verified server identity", async () => {

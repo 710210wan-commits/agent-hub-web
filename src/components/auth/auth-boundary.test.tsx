@@ -101,13 +101,13 @@ describe("AuthBoundary（统一登录边界）", () => {
     );
   });
 
-  it("预填 xiaozhi 本地部署默认账号 admin/admin123", async () => {
+  it("预填 xiaozhi 远程部署默认账号 admin@wangxiaozhi.local/admin123", async () => {
     renderBoundary(createClientStub());
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "登录" })).toBeInTheDocument(),
     );
 
-    expect(screen.getByLabelText("用户名")).toHaveValue("admin");
+    expect(screen.getByLabelText("用户名")).toHaveValue("admin@wangxiaozhi.local");
     expect(screen.getByLabelText("密码")).toHaveValue("admin123");
   });
 

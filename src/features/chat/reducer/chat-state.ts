@@ -16,11 +16,15 @@ export interface ChatRunView {
   assistantMessageId: string | null;
   activity: string | null;
   notice: string | null;
+  /** Persistent user-safe notices (e.g. context compaction); survive completion. */
+  notices: string[];
   completedStepCount: number;
 }
 
 export interface ChatState {
   messages: ChatMessage[];
+  /** Historical run notices restored independently of the active run. */
+  noticesByMessageId: Record<string, string[]>;
   draftSelection: ChatSelectionSnapshot;
   sessionId: string | null;
   sessionStatus: "idle" | "loading" | "ready" | "not-found" | "failed";
@@ -35,6 +39,7 @@ export function createEmptySelection(): ChatSelectionSnapshot {
 export function createInitialChatState(sessionId?: string): ChatState {
   return {
     messages: [],
+    noticesByMessageId: {},
     draftSelection: createEmptySelection(),
     sessionId: sessionId ?? null,
     sessionStatus: sessionId ? "loading" : "idle",
@@ -45,6 +50,7 @@ export function createInitialChatState(sessionId?: string): ChatState {
       assistantMessageId: null,
       activity: null,
       notice: null,
+      notices: [],
       completedStepCount: 0,
     },
   };

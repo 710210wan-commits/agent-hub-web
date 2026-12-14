@@ -218,6 +218,30 @@ describe("ChatPage", () => {
     expect(screen.getByText("已保留正文")).toBeInTheDocument();
   });
 
+  it("keeps the context-compaction notice visible after the answer completes", async () => {
+    renderChat(
+      makeTransport("projects-new", [
+        { type: "run.connected", runId: "real-run" },
+        { type: "activity.update", label: "正在调用SQL 查询" },
+        {
+          type: "notice.add",
+          label: "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+        },
+        { type: "answer.done", content: "最终答案" },
+      ]),
+    );
+    submit();
+
+    expect(await screen.findByText("最终答案")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("正在调用SQL 查询")).not.toBeInTheDocument();
+  });
+
   it("retains selected capabilities as the next-turn default", async () => {
     const transport = makeTransport("mock", [{ type: "answer.done", content: "完成" }]);
     renderChat(transport);
@@ -276,5 +300,28 @@ describe("MessageContent", () => {
   it("renders partial Markdown without throwing", () => {
     render(<MessageContent content="**尚未闭合" />);
     expect(screen.getByText("**尚未闭合")).toBeInTheDocument();
+  });
+
+  it("renders structured Markdown with a scrollable table region", () => {
+    const content = [
+      "## 查询结果汇总",
+      "",
+      "| 步骤 | 查询对象 |",
+      "| --- | --- |",
+      "| 1 | `public.ais_current_states` |",
+      "",
+      "- 第一条观察",
+      "- 第二条观察",
+    ].join("\n");
+    render(<MessageContent content={content} />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "查询结果汇总" })).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", { name: "数据表格" });
+    expect(tableRegion).toHaveClass("message-table-scroll");
+    expect(tableRegion).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "查询对象" })).toBeInTheDocument();
+    expect(screen.getByText("public.ais_current_states")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });

@@ -1,14 +1,16 @@
 import type { ChatMessage } from "@/features/chat/contracts/chat";
 import type { ChatRunView } from "@/features/chat/reducer/chat-state";
 
-import { ActivityLine } from "./activity-line";
+import { ActivityLine, RunNotices } from "./activity-line";
 import { MessageContent } from "./message-content";
 
 export function MessageList({
   messages,
+  noticesByMessageId = {},
   run,
 }: {
   messages: ChatMessage[];
+  noticesByMessageId?: Record<string, string[]>;
   run?: ChatRunView;
 }) {
   return (
@@ -24,6 +26,9 @@ export function MessageList({
           {message.content ? <MessageContent content={message.content} /> : null}
           {message.role === "assistant" && message.id === run?.assistantMessageId ? (
             <ActivityLine run={run} />
+          ) : null}
+          {message.role === "assistant" && message.id !== run?.assistantMessageId ? (
+            <RunNotices notices={noticesByMessageId[message.id] ?? []} />
           ) : null}
         </article>
       ))}

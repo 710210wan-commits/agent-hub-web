@@ -180,8 +180,46 @@ describe("chatReducer", () => {
       status: "submitting",
       activity: null,
       notice: null,
+      notices: [],
       completedStepCount: 0,
     });
     expect(retried.messages.at(-1)?.content).toBe("");
+  });
+
+  it("accumulates persistent notices and keeps them after completion", () => {
+    let state = submit();
+    state = emit(state, {
+      type: "notice.add",
+      label: "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+    });
+    state = emit(state, { type: "notice.add", label: "第二条治理提示" });
+
+    expect(state.run.notices).toEqual([
+      "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+      "第二条治理提示",
+    ]);
+
+    const completed = emit(state, { type: "answer.done", content: "最终答案" });
+    expect(completed.run.status).toBe("completed");
+    expect(completed.run.notices).toHaveLength(2);
+  });
+
+  it("clears persistent notices on the next submit", () => {
+    let state = submit();
+    state = emit(state, { type: "notice.add", label: "上一轮的提示" });
+    expect(state.run.notices).toHaveLength(1);
+
+    const next = chatReducer(state, {
+      type: "message.submit",
+      userMessage: {
+        id: "user-2",
+        content: "下一个问题",
+        selection: selections,
+        createdAt: 2,
+      },
+      assistantMessageId: "assistant-2",
+    });
+
+    expect(next.run.notices).toEqual([]);
   });
 });
