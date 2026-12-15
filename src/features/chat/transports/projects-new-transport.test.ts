@@ -914,6 +914,66 @@ describe("projects-new transport", () => {
       ]);
     });
 
+    it("replaces partial streamed content with the committed fallback answer", async () => {
+      const fetchFn = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          jsonResponse({
+            taskId: "task-1",
+            conversationId: "conv-1",
+            turnId: "turn-1",
+            status: "running",
+          }),
+        )
+        .mockResolvedValueOnce(
+          sseResponse([
+            {
+              event: "output.delta",
+              data: {
+                type: "output.delta",
+                turnId: "turn-1",
+                payload: { outputSeq: "1", delta: "只生成了一半" },
+              },
+            },
+            {
+              event: "message.created",
+              data: {
+                type: "message.created",
+                turnId: "turn-1",
+                payload: {
+                  message: {
+                    role: "assistant",
+                    content: { kind: "text", text: "流式失败后备妥的完整答案" },
+                  },
+                },
+              },
+            },
+            { event: "turn.completed", data: { type: "turn.completed", turnId: "turn-1" } },
+          ]),
+        );
+      const transport = createProjectsNewTransport({
+        apiBaseUrl: "/agent-api",
+        fetchFn,
+        eventSourceFactory: () => new FakeEventSource(),
+      });
+
+      await transport.createRun({
+        mode: "daily",
+        content: "分析风险",
+        selection: emptySelection,
+      });
+
+      const events: ChatStreamEvent[] = [];
+      for await (const event of transport.streamRun("task-1")) {
+        events.push(event);
+      }
+
+      expect(events).toEqual([
+        { type: "answer.delta", delta: "只生成了一半" },
+        { type: "answer.done", content: "流式失败后备妥的完整答案" },
+      ]);
+    });
+
     it("cancels the active conversation turn on abort", async () => {
       const fetchFn = vi
         .fn<typeof fetch>()

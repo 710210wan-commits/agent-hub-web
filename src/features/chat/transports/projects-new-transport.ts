@@ -389,9 +389,12 @@ export function createProjectsNewTransport(
               continue;
             }
             if (type === "turn.completed") {
-              if (streamedAnswer) yield { type: "answer.done" };
-              else if (committedAnswer?.trim()) {
+              // message.created 是服务端最终提交的权威正文。流式中途失败并回退时，
+              // 必须用它替换已展示的半截内容；正常流式完成时它与增量拼接结果一致。
+              if (committedAnswer?.trim()) {
                 yield { type: "answer.done", content: committedAnswer };
+              } else if (streamedAnswer) {
+                yield { type: "answer.done" };
               } else {
                 yield { type: "run.failed", message: "任务未返回可显示内容，请重试" };
               }
