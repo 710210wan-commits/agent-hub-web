@@ -57,17 +57,22 @@ function applyStreamEvent(
   switch (event.type) {
     case "run.connected":
       return { ...state, run: { ...state.run, runId: event.runId } };
-    case "activity.update":
+    case "activity.update": {
+      const activityHistory = state.run.activityHistory.at(-1) === event.label
+        ? state.run.activityHistory
+        : [...state.run.activityHistory, event.label];
       return {
         ...state,
         run: {
           ...state.run,
           status: "working",
           activity: event.label,
+          activityHistory,
           completedStepCount:
             event.completedStepCount ?? state.run.completedStepCount,
         },
       };
+    }
     case "notice.add":
       // Persistent notice: not cleared by answer.done, only by the next submit.
       return {
@@ -147,6 +152,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           assistantMessageId: action.assistantMessageId,
           activity: null,
           notice: null,
+          activityHistory: [],
           notices: [],
           completedStepCount: 0,
         },
@@ -169,6 +175,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           runId: null,
           activity: null,
           notice: null,
+          activityHistory: [],
           notices: [],
           completedStepCount: 0,
         },

@@ -992,15 +992,39 @@ a {
 }
 
 .activity-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  max-width: 760px;
   margin-top: 12px;
+  border: 1px solid #e8e8e4;
+  border-radius: 12px;
+  background: #fafaf8;
+  padding: 10px 12px;
   color: var(--color-muted);
   font-size: 12px;
 }
 
+.activity-line.is-active {
+  border-color: rgb(49 94 234 / 18%);
+  background: rgb(49 94 234 / 3%);
+}
+
+.activity-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.activity-status-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  min-height: 18px;
+  color: var(--color-accent);
+}
+
 .activity-dot {
+  display: inline-block;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -1015,13 +1039,56 @@ a {
   }
 }
 
-.completed-steps {
+.activity-summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-current {
+  color: var(--color-text);
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.activity-toggle {
+  flex: none;
   border: 0;
   background: transparent;
-  padding: 8px 0 0;
-  color: var(--color-muted);
+  padding: 2px 0 2px 8px;
+  color: var(--color-accent);
   cursor: pointer;
   font-size: 11px;
+  white-space: nowrap;
+}
+
+.activity-history {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  border-top: 1px solid #ecece8;
+  padding: 10px 0 0 23px;
+  list-style: none;
+}
+
+.activity-history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.activity-history-marker {
+  flex: none;
+  color: #8a918c;
 }
 
 /* Persistent run notices (e.g. context compaction) — subtle info chip that

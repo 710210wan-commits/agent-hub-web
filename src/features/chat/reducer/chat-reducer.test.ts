@@ -105,7 +105,7 @@ describe("chatReducer", () => {
     expect(changed.messages[0].selection).toEqual(selections);
   });
 
-  it("replaces the single visible activity line", () => {
+  it("keeps the current activity and an ordered safe work history", () => {
     const connected = emit(submit(), { type: "run.connected", runId: "run-1" });
     const first = emit(connected, {
       type: "activity.update",
@@ -117,10 +117,17 @@ describe("chatReducer", () => {
       label: "正在调用工具",
       completedStepCount: 2,
     });
+    const repeated = emit(second, {
+      type: "activity.update",
+      label: "正在调用工具",
+      completedStepCount: 2,
+    });
 
     expect(second.run.status).toBe("working");
     expect(second.run.activity).toBe("正在调用工具");
     expect(second.run.completedStepCount).toBe(2);
+    expect(second.run.activityHistory).toEqual(["正在读取知识库", "正在调用工具"]);
+    expect(repeated.run.activityHistory).toEqual(second.run.activityHistory);
   });
 
   it("appends deltas in order and completes with the accumulated answer", () => {

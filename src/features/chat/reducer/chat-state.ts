@@ -15,6 +15,8 @@ export interface ChatRunView {
   runId: string | null;
   assistantMessageId: string | null;
   activity: string | null;
+  /** Ordered, user-safe activity labels used by the expandable work record. */
+  activityHistory: string[];
   notice: string | null;
   /** Persistent user-safe notices (e.g. context compaction); survive completion. */
   notices: string[];
@@ -49,6 +51,7 @@ export function createInitialChatState(sessionId?: string): ChatState {
       runId: null,
       assistantMessageId: null,
       activity: null,
+      activityHistory: [],
       notice: null,
       notices: [],
       completedStepCount: 0,

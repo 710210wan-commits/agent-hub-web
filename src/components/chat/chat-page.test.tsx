@@ -123,7 +123,7 @@ describe("ChatPage", () => {
     expect(screen.queryByText("正在读取项目资料")).not.toBeInTheDocument();
   });
 
-  it("replaces activity text instead of stacking internal steps", async () => {
+  it("keeps the current activity visible and records prior safe steps", async () => {
     renderChat(
       makeTransport("mock", [
         { type: "activity.update", label: "正在读取知识库" },
@@ -133,11 +133,11 @@ describe("ChatPage", () => {
     submit();
 
     expect(await screen.findByText("正在调用天气查询")).toBeInTheDocument();
-    expect(screen.queryByText("正在读取知识库")).not.toBeInTheDocument();
+    expect(screen.getByText("已读取知识库")).toBeInTheDocument();
     expect(screen.getAllByTestId("activity-line")).toHaveLength(1);
   });
 
-  it("shows one current activity before replacing it with the final answer", async () => {
+  it("shows current work before preserving a collapsed summary after completion", async () => {
     const releaseToolActivity = deferred();
     const releaseFinalAnswer = deferred();
     const transport: ChatTransport = {
@@ -157,19 +157,20 @@ describe("ChatPage", () => {
     renderChat(transport);
     submit();
 
-    expect(await screen.findByText("正在处理请求")).toBeInTheDocument();
+    expect(await screen.findByText("正在思考并规划下一步")).toBeInTheDocument();
     expect(screen.getAllByTestId("activity-line")).toHaveLength(1);
 
     releaseToolActivity.resolve();
     expect(await screen.findByText("正在调用风险分析")).toBeInTheDocument();
-    expect(screen.queryByText("正在处理请求")).not.toBeInTheDocument();
+    expect(screen.getByText("已处理请求")).toBeInTheDocument();
     expect(screen.getAllByTestId("activity-line")).toHaveLength(1);
 
     releaseFinalAnswer.resolve();
     expect(await screen.findByText(/最终结论/)).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByTestId("activity-line")).not.toBeInTheDocument();
+      expect(screen.getByText("工作已完成")).toBeInTheDocument();
     });
+    expect(screen.queryByTestId("activity-history")).not.toBeInTheDocument();
   });
 
   it("shows continue only for a stopped mock run", async () => {
