@@ -165,6 +165,13 @@ export function mapProjectsNewEvent(event: ProjectsNewEvent): ChatStreamEvent[] 
     }
     case "loop_guard":
       return [{ type: "notice.add", label: formatLoopGuardNotice(event) }];
+    case "task_reflexion": {
+      if (readString(event, "phase") !== "retry") return [];
+      const label = event.reflectionPersisted === true
+        ? "首次执行未通过检查，已保存修正经验，正在重新执行并再次验证"
+        : "首次执行未通过检查，正在根据真实错误重新执行并再次验证";
+      return [{ type: "notice.add", label }];
+    }
     case "loop_stop": {
       const result = asRecord(event.result);
       const finalAnswer = readString(result, "finalAnswer");
@@ -378,10 +385,12 @@ export function createProjectsNewTransport(
               }
               continue;
             }
-            if (type === "context.compaction" || type === "loop.guard") {
+            if (type === "context.compaction" || type === "loop.guard" || type === "task.reflexion") {
               // 与旧链路同一口径的持久提示，任务完成后仍可见。
+              const noticeType = type === "context.compaction" ? "context_compaction"
+                : type === "loop.guard" ? "loop_guard" : "task_reflexion";
               for (const event of mapProjectsNewEvent({
-                type: type === "context.compaction" ? "context_compaction" : "loop_guard",
+                type: noticeType,
                 ...asRecord(payload.payload),
               })) {
                 yield event;
@@ -507,12 +516,14 @@ export function createProjectsNewTransport(
         for (const rawEvent of events) {
           const event = asRecord(rawEvent);
           const eventType = readString(event, "type");
-          if (eventType !== "context.compaction" && eventType !== "loop.guard") continue;
+          if (eventType !== "context.compaction" && eventType !== "loop.guard" && eventType !== "task.reflexion") continue;
           const turnId = readString(event, "turnId");
           const messageId = turnId ? assistantByTurn.get(turnId) : undefined;
           if (!messageId) continue;
+          const noticeType = eventType === "context.compaction" ? "context_compaction"
+            : eventType === "loop.guard" ? "loop_guard" : "task_reflexion";
           const [notice] = mapProjectsNewEvent({
-            type: eventType === "context.compaction" ? "context_compaction" : "loop_guard",
+            type: noticeType,
             ...asRecord(event.payload),
           });
           if (notice?.type === "notice.add") {

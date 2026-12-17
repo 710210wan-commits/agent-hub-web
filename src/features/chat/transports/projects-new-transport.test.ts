@@ -265,6 +265,31 @@ describe("projects-new transport", () => {
     expect(JSON.stringify(mapped)).not.toContain("内部摘要细节不应上屏");
   });
 
+  it("maps task_reflexion to a safe persistent retry notice", () => {
+    expect(mapProjectsNewEvent({
+      type: "task_reflexion",
+      phase: "retry",
+      attemptIndex: 1,
+      nextAttemptIndex: 2,
+      evaluationStatus: "failure",
+      reflectionPersisted: true,
+      reflection: { correction: "内部反思不应上屏" },
+    })).toEqual([{
+      type: "notice.add",
+      label: "首次执行未通过检查，已保存修正经验，正在重新执行并再次验证",
+    }]);
+    expect(mapProjectsNewEvent({
+      type: "task_reflexion",
+      phase: "retry",
+      evaluationStatus: "failure",
+      reflectionPersisted: false,
+    })).toEqual([{
+      type: "notice.add",
+      label: "首次执行未通过检查，正在根据真实错误重新执行并再次验证",
+    }]);
+    expect(mapProjectsNewEvent({ type: "task_reflexion", phase: "rechecked" })).toEqual([]);
+  });
+
   it.each(["", "   "])(
     "fails safely when a successful terminal event has no visible answer (%j)",
     (finalAnswer) => {
@@ -644,6 +669,20 @@ describe("projects-new transport", () => {
               },
             },
             {
+              event: "task.reflexion",
+              data: {
+                type: "task.reflexion",
+                turnId: "turn-1",
+                payload: {
+                  phase: "retry",
+                  attemptIndex: 1,
+                  nextAttemptIndex: 2,
+                  evaluationStatus: "failure",
+                  reflectionPersisted: true,
+                },
+              },
+            },
+            {
               event: "output.delta",
               data: { type: "output.delta", turnId: "turn-1", payload: { delta: "你好" } },
             },
@@ -672,6 +711,10 @@ describe("projects-new transport", () => {
         {
           type: "notice.add",
           label: "已自动压缩上下文：占用 86% → 62%（4 条早期消息并入 1 组摘要）",
+        },
+        {
+          type: "notice.add",
+          label: "首次执行未通过检查，已保存修正经验，正在重新执行并再次验证",
         },
         { type: "answer.delta", delta: "你好" },
         { type: "answer.done" },
@@ -1063,7 +1106,7 @@ describe("projects-new transport", () => {
     });
 
     it("loads a conversation snapshot into chat messages", async () => {
-      const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
+      const fetchFn = vi.fn<typeof fetch>().mockResolvedValueOnce(
         jsonResponse({
           conversation: snapshotConversation,
           activeTurn: null,
@@ -1081,7 +1124,22 @@ describe("projects-new transport", () => {
           nextCursor: null,
           lastEventSeq: "2",
         }),
-      );
+      ).mockResolvedValueOnce(jsonResponse({
+        events: [{
+          type: "task.reflexion",
+          turnId: snapshotMessage.turnId,
+          payload: {
+            phase: "retry",
+            attemptIndex: 1,
+            nextAttemptIndex: 2,
+            evaluationStatus: "failure",
+            reflectionPersisted: true,
+          },
+        }],
+        nextAfterSeq: "3",
+        lastEventSeq: "3",
+        hasMore: false,
+      }));
       const transport = createProjectsNewTransport({
         apiBaseUrl: "/agent-api",
         fetchFn,
@@ -1112,6 +1170,9 @@ describe("projects-new transport", () => {
           createdAt: Date.parse("2026-12-10T02:00:00.000Z"),
         }),
       ]);
+      expect(loaded.noticesByMessageId).toEqual({
+        [snapshotMessage.messageId]: ["首次执行未通过检查，已保存修正经验，正在重新执行并再次验证"],
+      });
       expect(fetchFn).toHaveBeenCalledWith(
         "/agent-api/conversations/10000000-0000-4000-8000-000000000001/snapshot?limit=100",
         expect.objectContaining({ method: "GET" }),
