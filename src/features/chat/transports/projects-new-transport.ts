@@ -112,12 +112,14 @@ export function mapProjectsNewEvent(event: ProjectsNewEvent): ChatStreamEvent[] 
       return runId
         ? [
             { type: "run.connected", runId },
-            { type: "activity.update", label: "正在处理请求" },
+            { type: "activity.update", label: "正在理解问题并规划处理步骤" },
           ]
         : [];
     }
     case "agent_turn":
-      return [{ type: "activity.update", label: "正在处理请求" }];
+      return [{ type: "activity.update", label: "正在理解问题并规划处理步骤" }];
+    case "model_request":
+      return [{ type: "activity.update", label: "正在分析上下文并生成处理结果" }];
     case "memory_recall":
       return [{ type: "activity.update", label: "正在读取会话记忆" }];
     case "context_load": {
@@ -217,23 +219,79 @@ function readCommittedAnswer(event: Record<string, unknown>): string | undefined
     : undefined;
 }
 
+const conversationToolNames: Record<string, string> = {
+  SqlQuery: "SQL 查询",
+  SqlQuerySchema: "数据库结构查询",
+  MysqlQuery: "MySQL 查询",
+  MysqlQuerySchema: "MySQL 结构查询",
+  WebSearch: "网络搜索",
+  WebFetch: "网页读取",
+  Read: "文件读取",
+  Glob: "文件查找",
+  Grep: "内容检索",
+  Skill: "技能",
+  ReadConversationResult: "会话结果读取",
+};
+
+function agentProgressLabel(phase: string | undefined): string | undefined {
+  switch (phase) {
+    case "request_understanding":
+      return "正在理解问题并规划处理步骤";
+    case "context_preparation":
+      return "正在整理会话上下文和回答要求";
+    case "model_processing":
+      return "正在分析上下文并生成处理结果";
+    case "answer_review":
+      return "正在检查答案完整性和要求覆盖情况";
+    case "answer_revision":
+      return "正在根据检查结果修正答案";
+    default:
+      return undefined;
+  }
+}
+
 function mapConversationActivity(
   event: Record<string, unknown>,
 ): ChatStreamEvent | undefined {
   const type = readString(event, "type");
   const payload = asRecord(event.payload);
-  const toolName = readString(payload, "toolName") ?? "工具";
+  const rawToolName = readString(payload, "toolName") ?? "工具";
+  const toolName = conversationToolNames[rawToolName] ?? rawToolName;
   switch (type) {
     case "turn.started":
-      return { type: "activity.update", label: "正在处理请求" };
+      return { type: "activity.update", label: "正在理解问题并规划处理步骤" };
     case "turn.cancelling":
       return { type: "activity.update", label: "正在停止任务" };
+    case "agent.progress": {
+      const label = agentProgressLabel(readString(payload, "phase"));
+      return label ? { type: "activity.update", label } : undefined;
+    }
     case "tool.started":
       return { type: "activity.update", label: `正在调用${toolName}` };
+    case "tool.progress": {
+      const completed = readNumber(payload, "completedCount");
+      const total = readNumber(payload, "totalCount");
+      return {
+        type: "activity.update",
+        label: completed !== undefined && total !== undefined
+          ? `正在处理${toolName}：已完成 ${completed}/${total}`
+          : `正在处理${toolName}`,
+      };
+    }
     case "tool.completed":
-      return { type: "activity.update", label: `已完成${toolName}` };
+      return {
+        type: "activity.update",
+        label: readString(payload, "status") === "failed"
+          ? `${toolName}执行失败，已记录并调整后续处理`
+          : `已完成${toolName}`,
+      };
     case "output.started":
-      return { type: "activity.update", label: "正在生成答案" };
+      return {
+        type: "activity.update",
+        label: readString(payload, "mode") === "replace"
+          ? "正在根据检查结果重新生成答案"
+          : "正在生成答案",
+      };
     default:
       return undefined;
   }

@@ -131,7 +131,7 @@ describe("projects-new transport", () => {
       mapProjectsNewEvent({ type: "connected", taskId: "task-connected" }),
     ).toEqual([
       { type: "run.connected", runId: "task-connected" },
-      { type: "activity.update", label: "正在处理请求" },
+      { type: "activity.update", label: "正在理解问题并规划处理步骤" },
     ]);
   });
 
@@ -374,7 +374,7 @@ describe("projects-new transport", () => {
 
     await expect(next).resolves.toEqual({
       done: false,
-      value: { type: "activity.update", label: "正在处理请求" },
+      value: { type: "activity.update", label: "正在理解问题并规划处理步骤" },
     });
     await iterator.return?.();
     expect(source.closed).toBe(true);
@@ -566,6 +566,112 @@ describe("projects-new transport", () => {
       );
     });
 
+    it("shows detailed safe progress before the first answer delta", async () => {
+      const fetchFn = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse({
+          taskId: "task-1",
+          conversationId: "conv-1",
+          turnId: "turn-1",
+          status: "running",
+        }))
+        .mockResolvedValueOnce(sseResponse([
+          { event: "turn.started", data: { type: "turn.started", turnId: "turn-1" } },
+          {
+            event: "agent.progress",
+            data: {
+              type: "agent.progress",
+              turnId: "turn-1",
+              payload: {
+                phase: "context_preparation",
+                turn: 1,
+                reasoning: "内部推理不应上屏",
+              },
+            },
+          },
+          {
+            event: "agent.progress",
+            data: {
+              type: "agent.progress",
+              turnId: "turn-1",
+              payload: { phase: "model_processing", turn: 1 },
+            },
+          },
+          {
+            event: "tool.started",
+            data: { type: "tool.started", turnId: "turn-1", payload: { toolName: "SqlQuery" } },
+          },
+          {
+            event: "tool.completed",
+            data: {
+              type: "tool.completed",
+              turnId: "turn-1",
+              payload: { toolName: "SqlQuery", status: "failed", error: "内部错误不应上屏" },
+            },
+          },
+          {
+            event: "agent.progress",
+            data: {
+              type: "agent.progress",
+              turnId: "turn-1",
+              payload: { phase: "answer_review", turn: 2 },
+            },
+          },
+          {
+            event: "agent.progress",
+            data: {
+              type: "agent.progress",
+              turnId: "turn-1",
+              payload: { phase: "answer_revision", turn: 2 },
+            },
+          },
+          {
+            event: "agent.progress",
+            data: {
+              type: "agent.progress",
+              turnId: "turn-1",
+              payload: { phase: "unknown_future_phase", turn: 2 },
+            },
+          },
+          {
+            event: "output.started",
+            data: { type: "output.started", turnId: "turn-1", payload: { mode: "append" } },
+          },
+          {
+            event: "output.delta",
+            data: { type: "output.delta", turnId: "turn-1", payload: { delta: "第一段答案" } },
+          },
+          { event: "turn.completed", data: { type: "turn.completed", turnId: "turn-1" } },
+        ]));
+      const transport = createProjectsNewTransport({
+        apiBaseUrl: "/agent-api",
+        fetchFn,
+        eventSourceFactory: () => new FakeEventSource(),
+      });
+      await transport.createRun({
+        mode: "daily",
+        content: "写一篇长说明",
+        selection: emptySelection,
+      });
+
+      const events: ChatStreamEvent[] = [];
+      for await (const event of transport.streamRun("task-1")) events.push(event);
+
+      expect(events).toEqual([
+        { type: "activity.update", label: "正在理解问题并规划处理步骤" },
+        { type: "activity.update", label: "正在整理会话上下文和回答要求" },
+        { type: "activity.update", label: "正在分析上下文并生成处理结果" },
+        { type: "activity.update", label: "正在调用SQL 查询" },
+        { type: "activity.update", label: "SQL 查询执行失败，已记录并调整后续处理" },
+        { type: "activity.update", label: "正在检查答案完整性和要求覆盖情况" },
+        { type: "activity.update", label: "正在根据检查结果修正答案" },
+        { type: "activity.update", label: "正在生成答案" },
+        { type: "answer.delta", delta: "第一段答案" },
+        { type: "answer.done" },
+      ]);
+      expect(JSON.stringify(events)).not.toContain("内部推理不应上屏");
+    });
+
     it("streams output deltas for the active turn and finishes without resending content", async () => {
       const fetchFn = vi
         .fn<typeof fetch>()
@@ -617,7 +723,7 @@ describe("projects-new transport", () => {
       }
 
       expect(events).toEqual([
-        { type: "activity.update", label: "正在处理请求" },
+        { type: "activity.update", label: "正在理解问题并规划处理步骤" },
         { type: "answer.delta", delta: "你好" },
         { type: "answer.delta", delta: "，世界" },
         { type: "answer.done" },
@@ -686,7 +792,7 @@ describe("projects-new transport", () => {
         { type: "activity.update", label: "正在生成答案" },
         { type: "answer.delta", delta: "旧草稿" },
         { type: "answer.reset" },
-        { type: "activity.update", label: "正在生成答案" },
+        { type: "activity.update", label: "正在根据检查结果重新生成答案" },
         { type: "answer.delta", delta: "新答案" },
         { type: "answer.done" },
       ]);
@@ -771,7 +877,7 @@ describe("projects-new transport", () => {
       }
 
       expect(events).toEqual([
-        { type: "activity.update", label: "正在处理请求" },
+        { type: "activity.update", label: "正在理解问题并规划处理步骤" },
         {
           type: "notice.add",
           label: "已自动压缩上下文：占用 86% → 62%（4 条早期消息并入 1 组摘要）",
@@ -845,7 +951,7 @@ describe("projects-new transport", () => {
       }
 
       expect(events).toEqual([
-        { type: "activity.update", label: "正在处理请求" },
+        { type: "activity.update", label: "正在理解问题并规划处理步骤" },
         { type: "answer.delta", delta: "你好" },
         { type: "answer.delta", delta: "，世界" },
         { type: "answer.done" },
@@ -892,7 +998,7 @@ describe("projects-new transport", () => {
       }
 
       expect(events).toEqual([
-        { type: "activity.update", label: "正在处理请求" },
+        { type: "activity.update", label: "正在理解问题并规划处理步骤" },
         {
           type: "run.disconnected",
           warning: "连接已断开，服务端任务可能仍在运行",
