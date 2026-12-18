@@ -21,7 +21,11 @@ export interface ChatRunView {
   runId: string | null;
   assistantMessageId: string | null;
   activity: string | null;
+  /** Ordered, user-safe activity labels used by the expandable work record. */
+  activityHistory: string[];
   notice: string | null;
+  /** Persistent user-safe notices (e.g. context compaction); survive completion. */
+  notices: string[];
   completedStepCount: number;
   hasToolActivity?: boolean;
   toolSteps?: ChatToolStep[];
@@ -30,6 +34,8 @@ export interface ChatRunView {
 
 export interface ChatState {
   messages: ChatMessage[];
+  /** Historical run notices restored independently of the active run. */
+  noticesByMessageId: Record<string, string[]>;
   draftSelection: ChatSelectionSnapshot;
   sessionId: string | null;
   sessionStatus: "idle" | "loading" | "ready" | "not-found" | "failed";
@@ -44,6 +50,7 @@ export function createEmptySelection(): ChatSelectionSnapshot {
 export function createInitialChatState(sessionId?: string): ChatState {
   return {
     messages: [],
+    noticesByMessageId: {},
     draftSelection: createEmptySelection(),
     sessionId: sessionId ?? null,
     sessionStatus: sessionId ? "loading" : "idle",
@@ -53,7 +60,9 @@ export function createInitialChatState(sessionId?: string): ChatState {
       runId: null,
       assistantMessageId: null,
       activity: null,
+      activityHistory: [],
       notice: null,
+      notices: [],
       completedStepCount: 0,
     },
   };

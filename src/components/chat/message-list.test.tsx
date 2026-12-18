@@ -87,6 +87,8 @@ describe("MessageList streaming presentation", () => {
       runId: "turn-1",
       assistantMessageId: "assistant-stream",
       activity: null,
+      activityHistory: [],
+      notices: [],
       completedStepCount: 2,
       notice: null,
       hasToolActivity: true,

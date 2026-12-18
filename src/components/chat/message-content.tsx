@@ -9,7 +9,12 @@ const messageComponents: Components = {
   table({ node, ...props }) {
     void node;
     return (
-      <div className="message-table-scroll" tabIndex={0}>
+      <div
+        aria-label="数据表格"
+        className="message-table-scroll"
+        role="region"
+        tabIndex={0}
+      >
         <table {...props} />
       </div>
     );

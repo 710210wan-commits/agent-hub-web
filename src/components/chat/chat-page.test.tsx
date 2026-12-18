@@ -112,14 +112,13 @@ describe("ChatPage", () => {
     submit();
 
     expect(await screen.findByText("主要风险")).toBeInTheDocument();
-    const processButton = screen.getByRole("button", { name: "已完成 3 个工具步骤" });
-    expect(processButton).toBeInTheDocument();
+    const processButton = screen.getByRole("button", { name: "展开工作过程" });
+    expect(screen.getByText("已完成 3 个步骤")).toBeInTheDocument();
     fireEvent.click(processButton);
-    expect(screen.getByText("工具执行已开始")).toBeInTheDocument();
-    expect(screen.queryByText("正在读取项目资料")).not.toBeInTheDocument();
+    expect(screen.getByText("已读取项目资料")).toBeInTheDocument();
   });
 
-  it("replaces activity text instead of stacking internal steps", async () => {
+  it("keeps the current activity visible and records prior safe steps", async () => {
     renderChat(
       makeTransport("mock", [
         { type: "activity.update", label: "正在读取知识库" },
@@ -129,11 +128,11 @@ describe("ChatPage", () => {
     submit();
 
     expect(await screen.findByText("正在调用天气查询")).toBeInTheDocument();
-    expect(screen.queryByText("正在读取知识库")).not.toBeInTheDocument();
+    expect(screen.getByText("已读取知识库")).toBeInTheDocument();
     expect(screen.getAllByTestId("activity-line")).toHaveLength(1);
   });
 
-  it("shows one current activity before replacing it with the final answer", async () => {
+  it("shows current work before preserving a collapsed summary after completion", async () => {
     const releaseToolActivity = deferred();
     const releaseFinalAnswer = deferred();
     const transport: ChatTransport = {
@@ -153,19 +152,20 @@ describe("ChatPage", () => {
     renderChat(transport);
     submit();
 
-    expect(await screen.findByText("正在处理请求")).toBeInTheDocument();
+    expect(await screen.findByText("正在思考并规划下一步")).toBeInTheDocument();
     expect(screen.getAllByTestId("activity-line")).toHaveLength(1);
 
     releaseToolActivity.resolve();
     expect(await screen.findByText("正在调用风险分析")).toBeInTheDocument();
-    expect(screen.queryByText("正在处理请求")).not.toBeInTheDocument();
+    expect(screen.getByText("已处理请求")).toBeInTheDocument();
     expect(screen.getAllByTestId("activity-line")).toHaveLength(1);
 
     releaseFinalAnswer.resolve();
     expect(await screen.findByText(/最终结论/)).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByTestId("activity-line")).not.toBeInTheDocument();
+      expect(screen.getByText("工作已完成")).toBeInTheDocument();
     });
+    expect(screen.queryByTestId("activity-history")).not.toBeInTheDocument();
   });
 
   it("shows continue only for a stopped mock run", async () => {
@@ -212,6 +212,30 @@ describe("ChatPage", () => {
       await screen.findByText("连接已断开，服务端任务可能仍在运行"),
     ).toBeInTheDocument();
     expect(screen.getByText("已保留正文")).toBeInTheDocument();
+  });
+
+  it("keeps the context-compaction notice visible after the answer completes", async () => {
+    renderChat(
+      makeTransport("projects-new", [
+        { type: "run.connected", runId: "real-run" },
+        { type: "activity.update", label: "正在调用SQL 查询" },
+        {
+          type: "notice.add",
+          label: "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+        },
+        { type: "answer.done", content: "最终答案" },
+      ]),
+    );
+    submit();
+
+    expect(await screen.findByText("最终答案")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+        { exact: false },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("正在调用SQL 查询")).not.toBeInTheDocument();
   });
 
   it("sends empty capability arrays from the legacy mock page", async () => {
@@ -265,6 +289,29 @@ describe("MessageContent", () => {
   it("renders partial Markdown without throwing", () => {
     render(<MessageContent content="**尚未闭合" />);
     expect(screen.getByText("**尚未闭合")).toBeInTheDocument();
+  });
+
+  it("renders structured Markdown with a scrollable table region", () => {
+    const content = [
+      "## 查询结果汇总",
+      "",
+      "| 步骤 | 查询对象 |",
+      "| --- | --- |",
+      "| 1 | `public.ais_current_states` |",
+      "",
+      "- 第一条观察",
+      "- 第二条观察",
+    ].join("\n");
+    render(<MessageContent content={content} />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "查询结果汇总" })).toBeInTheDocument();
+    const tableRegion = screen.getByRole("region", { name: "数据表格" });
+    expect(tableRegion).toHaveClass("message-table-scroll");
+    expect(tableRegion).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "查询对象" })).toBeInTheDocument();
+    expect(screen.getByText("public.ais_current_states")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("keeps an unfinished streaming code fence readable", () => {

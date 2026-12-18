@@ -71,6 +71,10 @@ describe("知识库列表页 × 全局登录态（Task 6）", () => {
     );
     expect(screen.queryByLabelText("用户名")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("密码")).not.toBeInTheDocument();
+    // 列表未成功加载时不显示「新建知识库」
+    expect(
+      screen.queryByRole("button", { name: "新建知识库" }),
+    ).not.toBeInTheDocument();
     expect(listKbDatabases).not.toHaveBeenCalled();
     // 演示态不被踢出
     expect(screen.getByTestId("auth-status").textContent).toBe("demo");
@@ -85,7 +89,9 @@ describe("知识库列表页 × 全局登录态（Task 6）", () => {
       expect(screen.getByText("登录后使用知识库")).toBeInTheDocument(),
     );
 
-    screen.getByRole("button", { name: "去登录" }).click();
+    // 侧栏和引导卡片都有「去登录」，点引导卡片上的那个（页面内容区最后一个）
+    const goLoginButtons = screen.getAllByRole("button", { name: "去登录" });
+    goLoginButtons[goLoginButtons.length - 1].click();
 
     await waitFor(() =>
       expect(screen.getByTestId("auth-status").textContent).toBe("anonymous"),
@@ -114,6 +120,10 @@ describe("知识库列表页 × 全局登录态（Task 6）", () => {
       expect(screen.getByText("制度库")).toBeInTheDocument(),
     );
     expect(screen.getByTestId("auth-status").textContent).toBe("authenticated");
+    // 列表加载成功后显示「新建知识库」
+    expect(
+      screen.getByRole("button", { name: "新建知识库" }),
+    ).toBeInTheDocument();
   });
 
   it("完整登录态 + 403：显示权限或 Origin 错误，但不退出", async () => {

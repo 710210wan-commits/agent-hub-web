@@ -71,18 +71,18 @@
 
 **测试**：authenticated 显示真实用户名；退出后 identityGeneration 递增、页面回登录页。
 
-## Task 5：知识库页面对齐桥接契约
+## Task 5：知识库页面对齐桥接契约 ✅ 已完成
 
-**前置**：DSI 桥接层 §6.3 两步上传落地。
+**前置**：DSI 桥接层 §6.3 两步上传落地。（经核对，DSI 实现与钉版契约一致，前端无需改动；`credentials` 已在 Task 6 全量补齐。）
 
 **文件**：`src/lib/kb-api.ts`、`src/app/knowledge/page.tsx`
 
 **内容**：
-1. 上传改为 `POST /api/kb/databases/:kbId/documents`（`parent_id` 进查询参数，multipart 只含 `file`）；上传后不自动解析/入库。
-2. 新建 Milvus 库表单移除"自动"嵌入模型选项；模型列表为空时阻止提交并提示。
-3. 所有 KB 请求补 `credentials: "same-origin"`。
+1. 上传两步式：前端实现与桥接契约一致（`parent_id` 走查询参数，multipart 只含 `file`），无需改动。
+2. 新建库表单嵌入模型必选 ✅：移除"自动"选项（改为禁用的"请选择嵌入模型"占位）；未选模型保存时报「请选择嵌入模型」；模型列表为空时禁用保存并提示「请先在 xiaozhi 配置嵌入模型」。另将 502「未获取到 xiaozhi 认证 Token」的技术性文案替换为「知识库服务暂不可用，请登录后操作」。
+3. 所有 KB 请求补 `credentials: "same-origin"` ✅（Task 6 完成）。
 
-**测试**：请求路径/参数与桥接契约一致；空模型列表不发送创建请求。
+**测试**：`src/app/knowledge/knowledge-page-create.test.tsx`（3 个用例：未选模型拦截、选定模型提交 spec、空模型列表禁用保存）+ `src/lib/kb-api-errors.test.ts` 新增 502 文案替换用例。全量 403 测试 + lint + typecheck 通过。
 
 ## Task 6：知识库页面接入全局登录态 ✅ 已完成
 
@@ -94,7 +94,9 @@
 
 **测试**：401 触发全局失效；403 不误退出；未登录不渲染业务数据。
 
-## Task 7：对话/历史页面切换到全局认证
+## Task 7：对话/历史页面切换到全局认证 ⏳ 移交对话模块负责人
+
+（2026-11-11 与 LL579 确认：对话模块非其责任范围，本 Task 移交对话模块同事，LL579 提供全局认证接口与交接说明 `docs/references/2026-11-11-global-auth-handoff.md`。）
 
 **文件**：`src/app/chat/page.tsx`、`src/app/history/history-page-client.tsx`、`src/features/chat/session/*`
 
@@ -102,18 +104,18 @@
 
 **测试**：401 全局失效；既有 J1 场景（恢复/重命名/分页/隔离）回归全绿。
 
-## Task 8：E2E 与验收收尾
+## Task 8：验收收尾（LL579 范围：知识库相关条目）
 
-对照设计 §9：匿名拦截、一次登录全站生效、退出全站失效、superadmin 可见全部知识库、错误分类、空模型阻止提交等前端可见条目逐项核对；补 Playwright 场景。
+对照设计 §9 中知识库/全局登录条目逐项核对：匿名拦截、一次登录全站生效、退出全站失效、superadmin 可见全部知识库、错误分类、空模型阻止提交、演示态知识库引导。对话页相关条目随 Task 7 由对话模块负责人验收。
 
 ## 交付顺序
 
 ```text
-Task 1 ✅ → Task 2 → 3 → 4（认证主线，立即可做）
-Task 5（等 DSI 桥接层）
-Task 6（知识库收口，Task 2-4 完成后即可做，早于 Task 5）
-Task 7（对话/历史切换，紧随主线）
-Task 8（收尾）
+Task 1 ✅ → Task 2 ✅ → 3 ✅ → 4 ✅（认证主线）
+Task 6 ✅（知识库收口）
+Task 5（嵌入模型必选，可随时做）
+Task 7（移交对话模块负责人）
+Task 8（知识库条目验收）
 ```
 
 ## 明确不做

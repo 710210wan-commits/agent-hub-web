@@ -233,34 +233,66 @@ describe("ChatRoute", () => {
     expect(mocks.createChatTransport).not.toHaveBeenCalled();
   });
 
-  it("routes default daily mode to the canonical conversation client", async () => {
+  it("keeps ordinary daily mode on the unified transport", async () => {
     mocks.search = "mode=1";
     renderRoute();
 
     expect(await screen.findByRole("textbox", { name: "消息" })).toBeInTheDocument();
-    expect(mocks.createDailySessionClient).toHaveBeenCalledOnce();
-    expect(mocks.createChatTransport).not.toHaveBeenCalled();
+    expect(mocks.createChatTransport).toHaveBeenCalledOnce();
+    expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
     expect(mocks.createXiaozhiTransport).not.toHaveBeenCalled();
   });
 
-  it("routes a daily conversation to the canonical Session client", async () => {
+  it("loads a daily conversation into the interactive chat for continuation", async () => {
     mocks.search =
-      "mode=1&conversation=10000000-0000-4000-8000-000000000001";
+      "mode=daily&conversation=10000000-0000-4000-8000-000000000001";
+    mocks.dailyLoadSession.mockResolvedValue({
+      session: {
+        id: "10000000-0000-4000-8000-000000000001",
+        title: "日常历史",
+        updatedAt: 2,
+        isPinned: false,
+      },
+      messages: [
+        { id: "m1", role: "user", content: "历史问题", createdAt: 1 },
+        { id: "m2", role: "assistant", content: "日常持久回答", createdAt: 2 },
+      ],
+    });
     renderRoute();
 
     expect(await screen.findByText("日常持久回答")).toBeInTheDocument();
-    expect(mocks.loadSnapshot).toHaveBeenCalledWith(
+    expect(mocks.dailyLoadSession).toHaveBeenCalledWith(
       "10000000-0000-4000-8000-000000000001",
       expect.any(AbortSignal),
     );
-    expect(mocks.createChatTransport).not.toHaveBeenCalled();
-    expect(mocks.dailyLoadSession).not.toHaveBeenCalled();
+    expect(mocks.loadSnapshot).not.toHaveBeenCalled();
+    expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
     expect(screen.getByRole("textbox", { name: "消息" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "发送" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "退出登录" })).toHaveLength(1);
-    expect(
-      screen.queryByRole("heading", { name: "登录日常会话" }),
-    ).not.toBeInTheDocument();
+  });
+
+  it("replaces draft URL with the newly persisted daily conversation", async () => {
+    mocks.search = "mode=1&draft=nonce-daily";
+    vi.mocked(mocks.dailyTransport.createRun).mockResolvedValueOnce({
+      runId: "daily-run",
+      sessionId: "10000000-0000-4000-8000-000000000001",
+    });
+    renderRoute();
+    fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
+      target: { value: "分析风险" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    const replaced = new URL(
+      String(mocks.replace.mock.calls[0]?.[0]),
+      "https://agent-hub.test",
+    );
+    expect(replaced.pathname).toBe("/chat");
+    expect(replaced.searchParams.get("mode")).toBe("1");
+    expect(replaced.searchParams.get("conversation")).toBe(
+      "10000000-0000-4000-8000-000000000001",
+    );
+    expect(replaced.searchParams.has("draft")).toBe(false);
   });
 
   it("hydrates an assistant conversation through the canonical Daily client", async () => {
@@ -276,8 +308,8 @@ describe("ChatRoute", () => {
     expect(screen.getByText("简历筛选助手")).toBeInTheDocument();
   });
 
-  it("replaces the first daily URL without restarting its canonical controller", async () => {
-    mocks.search = "mode=1&panel=open";
+  it("replaces the first assistant URL without restarting its canonical controller", async () => {
+    mocks.search = "mode=1&assistant=resume-screening&panel=open";
     const view = renderRoute();
 
     fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
@@ -290,6 +322,7 @@ describe("ChatRoute", () => {
       String(mocks.replace.mock.calls[0]?.[0]),
       "https://agent-hub.test",
     );
+    expect(replaced.pathname).toBe("/chat");
     expect(replaced.searchParams.get("mode")).toBe("1");
     expect(replaced.searchParams.get("conversation")).toBe(
       "10000000-0000-4000-8000-000000000001",
@@ -297,7 +330,7 @@ describe("ChatRoute", () => {
     expect(replaced.searchParams.get("panel")).toBe("open");
 
     mocks.search =
-      "mode=1&conversation=10000000-0000-4000-8000-000000000001&panel=open";
+      "mode=1&assistant=resume-screening&conversation=10000000-0000-4000-8000-000000000001&panel=open";
     view.rerender(
       <AuthProvider client={mocks.globalAuthClient}>
         <ModeProvider>

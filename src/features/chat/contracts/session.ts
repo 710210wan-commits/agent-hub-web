@@ -10,6 +10,8 @@ export interface ChatSessionSummary {
 export interface LoadedChatSession {
   session: ChatSessionSummary;
   messages: ChatMessage[];
+  /** Persisted run notices keyed by the assistant message they belong to. */
+  noticesByMessageId?: Record<string, string[]>;
 }
 
 export interface ChatSessionTransport {

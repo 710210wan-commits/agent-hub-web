@@ -21,6 +21,7 @@ export type ChatAction =
       type: "session.load.success";
       sessionId: string;
       messages: ChatMessage[];
+      noticesByMessageId?: Record<string, string[]>;
     }
   | { type: "session.load.not-found" }
   | { type: "session.load.failed"; message: string }
@@ -56,22 +57,39 @@ function applyStreamEvent(
   switch (event.type) {
     case "run.connected":
       return { ...state, run: { ...state.run, runId: event.runId } };
-    case "activity.update":
+    case "activity.update": {
+      const activityHistory = state.run.activityHistory.at(-1) === event.label
+        ? state.run.activityHistory
+        : [...state.run.activityHistory, event.label];
       return {
         ...state,
         run: {
           ...state.run,
           status: "working",
           activity: event.label,
+          activityHistory,
           completedStepCount:
             event.completedStepCount ?? state.run.completedStepCount,
         },
+      };
+    }
+    case "notice.add":
+      // Persistent notice: not cleared by answer.done, only by the next submit.
+      return {
+        ...state,
+        run: { ...state.run, notices: [...state.run.notices, event.label] },
       };
     case "answer.delta":
       return {
         ...state,
         messages: updateAssistantContent(state, (content) => content + event.delta),
         run: { ...state.run, status: "streaming", activity: null },
+      };
+    case "answer.reset":
+      return {
+        ...state,
+        messages: updateAssistantContent(state, () => ""),
+        run: { ...state.run, status: "working", activity: "正在生成答案" },
       };
     case "answer.done":
       return {
@@ -140,6 +158,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           assistantMessageId: action.assistantMessageId,
           activity: null,
           notice: null,
+          activityHistory: [],
+          notices: [],
           completedStepCount: 0,
         },
       };
@@ -161,6 +181,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           runId: null,
           activity: null,
           notice: null,
+          activityHistory: [],
+          notices: [],
           completedStepCount: 0,
         },
       };
@@ -187,6 +209,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         messages: [...action.messages],
+        noticesByMessageId: action.noticesByMessageId ?? {},
         sessionId: action.sessionId,
         sessionStatus: "ready",
         sessionError: null,
@@ -195,6 +218,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         messages: [],
+        noticesByMessageId: {},
         sessionId: null,
         sessionStatus: "not-found",
         sessionError: "会话不存在或已删除",
@@ -203,6 +227,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return {
         ...state,
         messages: [],
+        noticesByMessageId: {},
         sessionStatus: "failed",
         sessionError: action.message,
       };

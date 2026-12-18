@@ -336,6 +336,8 @@ function presentRun(input: {
     assistantMessageId:
       input.activeOutput?.messageId ?? canonicalAssistant?.messageId ?? null,
     activity: input.activity,
+    activityHistory: [],
+    notices: [],
     completedStepCount: input.completedStepCount,
     hasToolActivity: input.hasToolActivity,
     toolSteps: input.toolSteps,

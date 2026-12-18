@@ -57,6 +57,7 @@ export function ChatPage({
           ) : (
             <MessageList
               messages={controller.state.messages}
+              noticesByMessageId={controller.state.noticesByMessageId}
               run={controller.state.run}
             />
           )}

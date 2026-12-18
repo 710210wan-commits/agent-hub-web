@@ -105,7 +105,7 @@ describe("chatReducer", () => {
     expect(changed.messages[0].selection).toEqual(selections);
   });
 
-  it("replaces the single visible activity line", () => {
+  it("keeps the current activity and an ordered safe work history", () => {
     const connected = emit(submit(), { type: "run.connected", runId: "run-1" });
     const first = emit(connected, {
       type: "activity.update",
@@ -117,10 +117,17 @@ describe("chatReducer", () => {
       label: "正在调用工具",
       completedStepCount: 2,
     });
+    const repeated = emit(second, {
+      type: "activity.update",
+      label: "正在调用工具",
+      completedStepCount: 2,
+    });
 
     expect(second.run.status).toBe("working");
     expect(second.run.activity).toBe("正在调用工具");
     expect(second.run.completedStepCount).toBe(2);
+    expect(second.run.activityHistory).toEqual(["正在读取知识库", "正在调用工具"]);
+    expect(repeated.run.activityHistory).toEqual(second.run.activityHistory);
   });
 
   it("appends deltas in order and completes with the accumulated answer", () => {
@@ -132,6 +139,20 @@ describe("chatReducer", () => {
     expect(second.messages.at(-1)?.content).toBe("第一段。第二段。");
     expect(completed.run.status).toBe("completed");
     expect(completed.messages.at(-1)?.content).toBe("第一段。第二段。");
+  });
+
+  it("replaces a rejected draft in the same assistant message without finishing", () => {
+    let state = emit(submit(), { type: "answer.delta", delta: "旧草稿" });
+    state = emit(state, { type: "answer.reset" });
+
+    expect(state.run.status).toBe("working");
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages.at(-1)?.content).toBe("");
+
+    state = emit(state, { type: "answer.delta", delta: "新答案" });
+    state = emit(state, { type: "answer.done" });
+    expect(state.messages.at(-1)?.content).toBe("新答案");
+    expect(state.run.status).toBe("completed");
   });
 
   it("accepts a one-shot final answer from the real transport", () => {
@@ -180,8 +201,46 @@ describe("chatReducer", () => {
       status: "submitting",
       activity: null,
       notice: null,
+      notices: [],
       completedStepCount: 0,
     });
     expect(retried.messages.at(-1)?.content).toBe("");
+  });
+
+  it("accumulates persistent notices and keeps them after completion", () => {
+    let state = submit();
+    state = emit(state, {
+      type: "notice.add",
+      label: "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+    });
+    state = emit(state, { type: "notice.add", label: "第二条治理提示" });
+
+    expect(state.run.notices).toEqual([
+      "已自动压缩上下文：占用 86% → 62%（12 条早期消息并入 3 组摘要）",
+      "第二条治理提示",
+    ]);
+
+    const completed = emit(state, { type: "answer.done", content: "最终答案" });
+    expect(completed.run.status).toBe("completed");
+    expect(completed.run.notices).toHaveLength(2);
+  });
+
+  it("clears persistent notices on the next submit", () => {
+    let state = submit();
+    state = emit(state, { type: "notice.add", label: "上一轮的提示" });
+    expect(state.run.notices).toHaveLength(1);
+
+    const next = chatReducer(state, {
+      type: "message.submit",
+      userMessage: {
+        id: "user-2",
+        content: "下一个问题",
+        selection: selections,
+        createdAt: 2,
+      },
+      assistantMessageId: "assistant-2",
+    });
+
+    expect(next.run.notices).toEqual([]);
   });
 });

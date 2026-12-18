@@ -3096,6 +3096,11 @@ a {
   letter-spacing: 0.04em;
 }
 
+.message-markdown {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .message-markdown > :first-child {
   margin-top: 0;
 }
@@ -3104,19 +3109,127 @@ a {
   margin-bottom: 0;
 }
 
+.message-markdown p {
+  margin: 0 0 14px;
+}
+
+.message-markdown h1,
+.message-markdown h2,
+.message-markdown h3,
+.message-markdown h4 {
+  margin: 24px 0 10px;
+  color: var(--color-text);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.message-markdown h1 {
+  font-size: 20px;
+}
+
+.message-markdown h2 {
+  font-size: 18px;
+}
+
+.message-markdown h3 {
+  font-size: 16px;
+}
+
+.message-markdown h4 {
+  font-size: 15px;
+}
+
+.message-markdown ul,
+.message-markdown ol {
+  margin: 0 0 14px;
+  padding-left: 24px;
+}
+
+.message-markdown li + li {
+  margin-top: 4px;
+}
+
+.message-markdown li::marker {
+  color: var(--color-muted);
+}
+
+.message-markdown strong {
+  font-weight: 650;
+}
+
+.message-markdown blockquote {
+  margin: 0 0 14px;
+  border-left: 3px solid var(--color-border);
+  padding: 2px 0 2px 12px;
+  color: var(--color-muted);
+}
+
+.message-markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.message-markdown hr {
+  margin: 20px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.message-table-scroll {
+  margin: 0 0 16px;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.message-markdown table {
+  width: 100%;
+  min-width: 440px;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.message-markdown th,
+.message-markdown td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 9px 12px;
+  vertical-align: top;
+}
+
+.message-markdown th {
+  background: #f7f7f4;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.message-markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .message-markdown pre {
+  margin: 0 0 14px;
   overflow: auto;
   border-radius: var(--radius-md);
   background: #f5f5f2;
   padding: 14px;
   font-size: 12px;
+  line-height: 1.65;
+}
+
+.message-markdown pre code {
+  padding: 0;
+  background: transparent;
+  overflow-wrap: normal;
 }
 
 .message-markdown code:not(pre code) {
-  border-radius: 5px;
-  background: #f1f1ef;
-  padding: 2px 5px;
+  border-radius: 4px;
+  background: #f5f5f3;
+  padding: 1px 4px;
   font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 
 .message-assistant .message-markdown {
@@ -3335,15 +3448,39 @@ a {
 }
 
 .activity-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  max-width: 760px;
   margin-top: 12px;
+  border: 1px solid #e8e8e4;
+  border-radius: 12px;
+  background: #fafaf8;
+  padding: 10px 12px;
   color: var(--color-muted);
   font-size: 12px;
 }
 
+.activity-line.is-active {
+  border-color: rgb(49 94 234 / 18%);
+  background: rgb(49 94 234 / 3%);
+}
+
+.activity-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.activity-status-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  min-height: 18px;
+  color: var(--color-accent);
+}
+
 .activity-dot {
+  display: inline-block;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -3358,16 +3495,84 @@ a {
   }
 }
 
+.activity-summary {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-current {
+  color: var(--color-text);
+  font-weight: 550;
+  line-height: 1.5;
+}
+
+.activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.activity-toggle {
+  flex: none;
+}
+
 .completed-steps {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.activity-toggle,
+.completed-steps {
   border: 0;
   background: transparent;
-  padding: 8px 0 0;
-  color: var(--color-muted);
+  padding: 2px 0 2px 8px;
+  color: var(--color-accent);
   cursor: pointer;
   font-size: 11px;
+  white-space: nowrap;
+}
+
+.activity-history {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  border-top: 1px solid #ecece8;
+  padding: 10px 0 0 23px;
+  list-style: none;
+}
+
+.activity-history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.activity-history-marker {
+  flex: none;
+  color: #8a918c;
+}
+
+/* Persistent run notices (e.g. context compaction) — subtle info chip that
+   stays under the assistant message after completion. */
+.run-notices {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.run-notice {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--color-accent);
+  border-radius: 4px;
+  background: rgb(49 94 234 / 6%);
+  color: var(--color-muted);
+  font-size: 12px;
 }
 
 .execution-process-chevron {

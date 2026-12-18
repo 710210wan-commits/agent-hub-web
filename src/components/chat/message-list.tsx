@@ -6,7 +6,7 @@ import type { ChatMessage } from "@/features/chat/contracts/chat";
 import type { ChatRunView } from "@/features/chat/reducer/chat-state";
 import type { DailySessionViewMessage } from "@/features/chat/session/daily-session-adapter";
 
-import { ActivityLine } from "./activity-line";
+import { ActivityLine, RunNotices } from "./activity-line";
 import { copyText, MessageContent } from "./message-content";
 
 type PresentableMessage = ChatMessage &
@@ -14,12 +14,14 @@ type PresentableMessage = ChatMessage &
 
 export function MessageList({
   messages,
+  noticesByMessageId = {},
   run,
   onOpenScreeningResult,
   followOutput = false,
   onRegenerate,
 }: {
   messages: PresentableMessage[];
+  noticesByMessageId?: Record<string, string[]>;
   run?: ChatRunView;
   onOpenScreeningResult?(batchId: string): void;
   followOutput?: boolean;
@@ -89,6 +91,9 @@ export function MessageList({
           ) : null}
           {message.role === "assistant" && message.id === run?.assistantMessageId ? (
             <ActivityLine run={run} />
+          ) : null}
+          {message.role === "assistant" && message.id !== run?.assistantMessageId ? (
+            <RunNotices notices={noticesByMessageId[message.id] ?? []} />
           ) : null}
           {message.content ? (
             <MessageContent content={message.content} streaming={message.streaming} />

@@ -365,6 +365,30 @@ describe("useChatController run lifecycle", () => {
     ]);
   });
 
+  it("drains an old batched draft before resetting and streaming the revision", async () => {
+    const transport: ChatTransport = {
+      kind: "projects-new",
+      capabilities: { selections: false, answerDeltas: true, resume: false },
+      createRun: vi.fn(async () => ({ runId: "run-reflexion" })),
+      streamRun: async function* () {
+        yield { type: "answer.delta", delta: "旧草稿" } as const;
+        yield { type: "answer.reset" } as const;
+        yield { type: "answer.delta", delta: "新答案" } as const;
+        yield { type: "answer.done" } as const;
+      },
+      abortRun: vi.fn(async () => undefined),
+    };
+    const { result } = renderHook(() => useChatController(transport, "daily"));
+
+    act(() => expect(result.current.submit("测试反思重答")).toBe(true));
+    await waitFor(() => expect(result.current.state.run.status).toBe("completed"));
+
+    expect(result.current.state.messages.map(message => message.content)).toEqual([
+      "测试反思重答",
+      "新答案",
+    ]);
+  });
+
   it("stops locally without waiting for a hanging abort request", async () => {
     const transport: ChatTransport = {
       kind: "projects-new",

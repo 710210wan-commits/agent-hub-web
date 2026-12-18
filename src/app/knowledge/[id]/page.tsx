@@ -16,6 +16,12 @@ import { ErrorState } from "@/components/states/error-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { withMode } from "@/config/modes";
 import { useKbAuthBridge } from "@/features/knowledge/use-kb-auth-bridge";
+import { reloadUntilTotalIncrease } from "@/features/knowledge/reload-until-increase";
+import {
+  KB_UPLOAD_ACCEPT,
+  KB_UPLOAD_FORMAT_LABEL,
+  splitKbUploadFiles,
+} from "@/features/knowledge/upload-formats";
 import { useAppMode } from "@/providers/mode-provider";
 import {
   KbApiError,
@@ -56,12 +62,6 @@ import {
   clampKbPage,
   getKbTotalPages,
 } from "@/lib/kb-pagination";
-
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-/** 与 xiaozhi 上传弹窗保持一致的支持格式 */
-const ALLOWED_EXTENSIONS = ["md", "pdf", "docx", "txt", "jpg", "jpeg"];
-const ALLOWED_EXTENSIONS_LABEL = ALLOWED_EXTENSIONS.join("、");
-const ALLOWED_EXTENSIONS_ACCEPT = ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",");
 
 type PagePhase = "loading" | "error" | "ready";
 
@@ -394,7 +394,8 @@ export default function KnowledgeDetailPage() {
     };
   }, [currentFolderId, documentPage, hasPendingDocuments, kbId, phase]);
 
-  async function reload() {
+  /** 刷新库详情与文档列表，返回最新文档总数（供上传后等待异步登记使用） */
+  async function reload(): Promise<number> {
     const [database, list] = await Promise.all([
       getKbDatabase(kbId),
       listKbDocuments(kbId, {
@@ -420,7 +421,7 @@ export default function KnowledgeDetailPage() {
       setDetail(database);
       setDocuments(retry.documents);
       setDocumentTotal(retry.total);
-      return;
+      return retry.total;
     }
 
     setDetail(database);
@@ -432,6 +433,7 @@ export default function KnowledgeDetailPage() {
         list.documents.some((document) => document.file_id === fileId),
       ),
     );
+    return list.total;
   }
 
   async function goToDocumentPage(next: number) {
@@ -532,20 +534,7 @@ export default function KnowledgeDetailPage() {
 
   async function handleUploadFiles(files: File[]) {
     // 先整体校验，不合规的文件跳过并汇总提示，合规的按顺序逐个上传
-    const accepted: File[] = [];
-    const rejected: string[] = [];
-    for (const file of files) {
-      const extension = file.name.toLowerCase().split(".").pop() ?? "";
-      if (!ALLOWED_EXTENSIONS.includes(extension)) {
-        rejected.push(`${file.name}（格式不支持，仅支持 ${ALLOWED_EXTENSIONS_LABEL}）`);
-        continue;
-      }
-      if (file.size > MAX_UPLOAD_BYTES) {
-        rejected.push(`${file.name}（超过 100MB）`);
-        continue;
-      }
-      accepted.push(file);
-    }
+    const { accepted, rejected } = splitKbUploadFiles(files);
 
     if (accepted.length === 0) {
       setNotice({
@@ -558,6 +547,8 @@ export default function KnowledgeDetailPage() {
     const succeeded: string[] = [];
     const duplicates: string[] = [];
     const failed: string[] = [];
+    // 记录上传前的文档总数，作为上传后等待异步登记的基线
+    const baselineTotal = documentTotal;
 
     setUploading(true);
     setUploadProgress({ done: 0, total: accepted.length });
@@ -581,9 +572,16 @@ export default function KnowledgeDetailPage() {
         setUploadProgress({ done: index + 1, total: accepted.length });
       }
 
+      let registered = true;
       if (succeeded.length > 0) {
         try {
-          await reload();
+          // xiaozhi 注册文档是异步任务，立即刷新多半还是空列表，
+          // 轮询等待直到总数增加（之后由 pending 轮询接管状态跟踪）
+          const finalTotal = await reloadUntilTotalIncrease({
+            baseline: baselineTotal,
+            reload,
+          });
+          registered = finalTotal > baselineTotal;
         } catch (refreshError) {
           setNotice({
             tone: "error",
@@ -598,10 +596,14 @@ export default function KnowledgeDetailPage() {
         rejected.length === 0 &&
         duplicates.length === 0
       ) {
-        setNotice({
-          tone: "success",
-          text: `已上传 ${succeeded.length} 个文档`,
-        });
+        setNotice(
+          registered
+            ? { tone: "success", text: `已上传 ${succeeded.length} 个文档` }
+            : {
+                tone: "info",
+                text: `已上传 ${succeeded.length} 个文档，后台仍在登记，稍后点「刷新」即可看到`,
+              },
+        );
       } else {
         const parts: string[] = [`成功 ${succeeded.length} 个`];
         if (failed.length > 0) {
@@ -1269,7 +1271,7 @@ export default function KnowledgeDetailPage() {
                 : "上传文档"}
             </button>
             <input
-              accept={ALLOWED_EXTENSIONS_ACCEPT}
+              accept={KB_UPLOAD_ACCEPT}
               className="kb-file-input"
               multiple
               onChange={handleFilesSelected}
@@ -1527,7 +1529,7 @@ export default function KnowledgeDetailPage() {
                   description={
                     documents.length > 0
                       ? "当前筛选条件下暂无文档，可切换其他状态查看。"
-                      : `可拖拽或选择 ${ALLOWED_EXTENSIONS_LABEL} 文件，上传后系统会自动解析并入库。`
+                      : `可拖拽或选择 ${KB_UPLOAD_FORMAT_LABEL} 文件，上传后系统会自动解析并入库。`
                   }
                   title={
                     documents.length > 0
