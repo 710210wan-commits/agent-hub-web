@@ -628,6 +628,70 @@ describe("projects-new transport", () => {
       );
     });
 
+    it("replaces a rejected streamed draft instead of appending the revised answer", async () => {
+      const fetchFn = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          jsonResponse({
+            taskId: "task-1",
+            conversationId: "conv-1",
+            turnId: "turn-1",
+            status: "running",
+          }),
+        )
+        .mockResolvedValueOnce(
+          sseResponse([
+            {
+              event: "output.started",
+              data: {
+                type: "output.started",
+                turnId: "turn-1",
+                payload: { mode: "append" },
+              },
+            },
+            {
+              event: "output.delta",
+              data: { type: "output.delta", turnId: "turn-1", payload: { outputSeq: "1", delta: "旧草稿" } },
+            },
+            {
+              event: "output.started",
+              data: {
+                type: "output.started",
+                turnId: "turn-1",
+                payload: { mode: "replace" },
+              },
+            },
+            {
+              event: "output.delta",
+              data: { type: "output.delta", turnId: "turn-1", payload: { outputSeq: "1", delta: "新答案" } },
+            },
+            { event: "turn.completed", data: { type: "turn.completed", turnId: "turn-1" } },
+          ]),
+        );
+      const transport = createProjectsNewTransport({
+        apiBaseUrl: "/agent-api",
+        fetchFn,
+        eventSourceFactory: () => new FakeEventSource(),
+      });
+
+      await transport.createRun({
+        mode: "daily",
+        content: "分析风险",
+        selection: emptySelection,
+      });
+      const events: ChatStreamEvent[] = [];
+      for await (const event of transport.streamRun("task-1")) events.push(event);
+
+      expect(events).toEqual([
+        { type: "activity.update", label: "正在生成答案" },
+        { type: "answer.delta", delta: "旧草稿" },
+        { type: "answer.reset" },
+        { type: "activity.update", label: "正在生成答案" },
+        { type: "answer.delta", delta: "新答案" },
+        { type: "answer.done" },
+      ]);
+    });
+
     it("surfaces context compaction as a persistent notice for the active turn", async () => {
       const fetchFn = vi
         .fn<typeof fetch>()

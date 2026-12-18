@@ -85,6 +85,12 @@ function applyStreamEvent(
         messages: updateAssistantContent(state, (content) => content + event.delta),
         run: { ...state.run, status: "streaming", activity: null },
       };
+    case "answer.reset":
+      return {
+        ...state,
+        messages: updateAssistantContent(state, () => ""),
+        run: { ...state.run, status: "working", activity: "正在生成答案" },
+      };
     case "answer.done":
       return {
         ...state,

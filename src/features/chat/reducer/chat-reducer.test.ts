@@ -141,6 +141,20 @@ describe("chatReducer", () => {
     expect(completed.messages.at(-1)?.content).toBe("第一段。第二段。");
   });
 
+  it("replaces a rejected draft in the same assistant message without finishing", () => {
+    let state = emit(submit(), { type: "answer.delta", delta: "旧草稿" });
+    state = emit(state, { type: "answer.reset" });
+
+    expect(state.run.status).toBe("working");
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages.at(-1)?.content).toBe("");
+
+    state = emit(state, { type: "answer.delta", delta: "新答案" });
+    state = emit(state, { type: "answer.done" });
+    expect(state.messages.at(-1)?.content).toBe("新答案");
+    expect(state.run.status).toBe("completed");
+  });
+
   it("accepts a one-shot final answer from the real transport", () => {
     const completed = emit(submit(), {
       type: "answer.done",

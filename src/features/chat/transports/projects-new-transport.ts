@@ -375,6 +375,13 @@ export function createProjectsNewTransport(
             if (answer !== undefined) committedAnswer = answer;
 
             const type = readString(payload, "type");
+            if (type === "output.started" && readString(asRecord(payload.payload), "mode") === "replace") {
+              // Reflexion rejected the previous candidate. Reset both the visible
+              // draft and its completion bookkeeping before accepting new deltas.
+              streamedAnswer = false;
+              committedAnswer = undefined;
+              yield { type: "answer.reset" };
+            }
             if (type === "output.delta") {
               const delta = readString(asRecord(payload.payload), "delta");
               if (delta) {
