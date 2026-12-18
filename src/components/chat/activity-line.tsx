@@ -1,4 +1,7 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Wrench, X } from "lucide-react";
 
 import type { ChatRunView } from "@/features/chat/reducer/chat-state";
 
@@ -69,24 +72,30 @@ export function RunNotices({ notices }: { notices: string[] }) {
 }
 
 export function ActivityLine({ run }: { run: ChatRunView }) {
+  // Canonical assistant runs expose structured tool steps; the unified Agent
+  // Loop run exposes safe activity history. Keep both truthful presentations.
+  if (run.hasToolActivity === true) return <ToolActivityLine run={run} />;
+  return <DetailedActivityLine run={run} />;
+}
+
+function DetailedActivityLine({ run }: { run: ChatRunView }) {
   const active = ACTIVE_STATUSES.has(run.status);
   const elapsedSeconds = useElapsedSeconds(active);
   const [expandedOverride, setExpandedOverride] = useState<boolean | undefined>(undefined);
   const expanded = expandedOverride ?? (run.status === "working" || run.status === "submitting");
 
-  // Persistent notices (e.g. context compaction) stay visible under the
-  // assistant message regardless of run status.
-  const notices = <RunNotices notices={run.notices} />;
-  const hasWork = active || run.activityHistory.length > 0 || run.completedStepCount > 0;
+  const notices = <RunNotices notices={run.notices ?? []} />;
+  const hasWork = active || (run.activityHistory?.length ?? 0) > 0 || run.completedStepCount > 0;
   if (!hasWork) return notices;
 
+  const activityHistory = run.activityHistory ?? [];
   const currentIsPending = run.status === "working"
-    && run.activity === run.activityHistory.at(-1)
-    && run.activity.startsWith("正在");
+    && run.activity === activityHistory.at(-1)
+    && Boolean(run.activity?.startsWith("正在"));
   const completedActivities = currentIsPending
-    ? run.activityHistory.slice(0, -1)
-    : run.activityHistory;
-  const stepCount = Math.max(run.completedStepCount, run.activityHistory.length);
+    ? activityHistory.slice(0, -1)
+    : activityHistory;
+  const stepCount = Math.max(run.completedStepCount, activityHistory.length);
 
   return (
     <>
@@ -136,4 +145,67 @@ export function ActivityLine({ run }: { run: ChatRunView }) {
       {notices}
     </>
   );
+}
+
+function ToolActivityLine({ run }: { run: ChatRunView }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (run.status === "working" && run.activity) {
+    return (
+      <div className="activity-line" data-testid="activity-line">
+        <span className="activity-dot" />
+        <span>{run.activity}</span>
+      </div>
+    );
+  }
+
+  if (["streaming", "completed", "stopped", "disconnected"].includes(run.status)) {
+    return (
+      <div className="execution-process">
+        <button
+          aria-expanded={expanded}
+          className="completed-steps"
+          onClick={() => setExpanded(value => !value)}
+          type="button"
+        >
+          <span>{run.completedStepCount > 0
+            ? `已完成 ${run.completedStepCount} 个工具步骤`
+            : "查看执行过程"}</span>
+          <ChevronDown aria-hidden="true" className="execution-process-chevron" size={14} />
+        </button>
+        {expanded ? (
+          <div className="execution-process-detail">
+            {run.selectedSkillNames?.length ? (
+              <div className="execution-skill-detail">
+                <span>本轮 Skill</span>
+                {run.selectedSkillNames.map(name => <strong key={name}>{name}</strong>)}
+              </div>
+            ) : null}
+            {run.toolSteps?.length ? (
+              <ul className="execution-tool-list">
+                {run.toolSteps.map(step => (
+                  <li key={step.id}>
+                    <Wrench aria-hidden="true" size={13} />
+                    <span className="execution-tool-name">{displayToolName(step.name)}</span>
+                    <span className={`execution-tool-status is-${step.status}`}>
+                      {step.status === "running" ? null : step.status === "completed"
+                        ? <Check aria-hidden="true" size={12} />
+                        : <X aria-hidden="true" size={12} />}
+                      {step.status === "running" ? "执行中" : step.status === "completed" ? "已完成" : "执行失败"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : <span>工具执行已开始</span>}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function displayToolName(name: string): string {
+  return name.replace(/[_-]+/g, " ").trim();
 }

@@ -3,7 +3,7 @@ import type { AppMode } from "@/config/modes";
 export interface ChatSelectionSnapshot {
   knowledgeBaseIds: string[];
   skillIds: string[];
-  mcpIds: string[];
+  mcpServerIds: string[];
 }
 
 export interface ChatMessage {
@@ -12,6 +12,18 @@ export interface ChatMessage {
   content: string;
   createdAt: number;
   selection?: ChatSelectionSnapshot;
+  jobDescriptionSource?: "text";
+  attachments?: Array<{
+    fileId: string;
+    role: "job_description" | "resume";
+    name: string;
+    contentType: string;
+    sizeBytes: number;
+  }>;
+  artifactRefs?: Array<{
+    kind: "screening_result";
+    batchId: string;
+  }>;
 }
 
 export interface CreateChatRunInput {

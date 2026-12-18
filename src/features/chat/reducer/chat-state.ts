@@ -10,6 +10,12 @@ export type ChatRunState =
   | "disconnected"
   | "failed";
 
+export interface ChatToolStep {
+  id: string;
+  name: string;
+  status: "running" | "completed" | "failed";
+}
+
 export interface ChatRunView {
   status: ChatRunState;
   runId: string | null;
@@ -21,6 +27,9 @@ export interface ChatRunView {
   /** Persistent user-safe notices (e.g. context compaction); survive completion. */
   notices: string[];
   completedStepCount: number;
+  hasToolActivity?: boolean;
+  toolSteps?: ChatToolStep[];
+  selectedSkillNames?: string[];
 }
 
 export interface ChatState {
@@ -35,7 +44,7 @@ export interface ChatState {
 }
 
 export function createEmptySelection(): ChatSelectionSnapshot {
-  return { knowledgeBaseIds: [], skillIds: [], mcpIds: [] };
+  return { knowledgeBaseIds: [], skillIds: [], mcpServerIds: [] };
 }
 
 export function createInitialChatState(sessionId?: string): ChatState {

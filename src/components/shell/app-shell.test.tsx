@@ -6,18 +6,20 @@ import { AuthProvider } from "@/providers/auth-provider";
 
 import { AppShell } from "./app-shell";
 
+const pageState = vi.hoisted(() => ({ pathname: "/chat" }));
 const replace = vi.fn();
 const push = vi.fn();
 const randomUUID = vi.fn();
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/chat",
+  usePathname: () => pageState.pathname,
   useRouter: () => ({ push, replace }),
   useSearchParams: () => new URLSearchParams("mode=work&panel=open"),
 }));
 
 describe("AppShell", () => {
   beforeEach(() => {
+    pageState.pathname = "/chat";
     replace.mockClear();
     push.mockClear();
     randomUUID.mockReset();
@@ -46,6 +48,7 @@ describe("AppShell", () => {
     ).toEqual([
       "新对话",
       "历史对话",
+      "助手广场",
       "GIS 工作台",
       "知识库",
       "Skill",
@@ -55,11 +58,16 @@ describe("AppShell", () => {
 
     for (const link of within(navigation).getAllByRole("link")) {
       if (link.textContent?.trim() === "GIS 工作台") {
-        expect(link).toHaveAttribute("href", "http://localhost:5000");
+        expect(link).toHaveAttribute(
+          "href",
+          process.env.NEXT_PUBLIC_LEGACY_FRONTEND_URL ?? "http://localhost:5000",
+        );
         expect(link).toHaveAttribute("target", "_blank");
         expect(link).toHaveAttribute("rel", "noopener noreferrer");
+      } else if (link.textContent?.trim() === "助手广场") {
+        expect(link).toHaveAttribute("href", "/assistants");
       } else {
-        expect(link).toHaveAttribute("href", expect.stringContaining("mode=work"));
+        expect(link).toHaveAttribute("href", expect.stringContaining("mode=2"));
       }
       expect(link).toHaveAccessibleName(link.textContent?.trim());
       expect(link).toHaveAttribute("aria-label", link.textContent?.trim());
@@ -75,9 +83,9 @@ describe("AppShell", () => {
       </AuthProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "1" }));
+    fireEvent.click(screen.getByRole("button", { name: "决策" }));
 
-    expect(replace).toHaveBeenCalledWith("/chat?mode=daily&panel=open");
+    expect(replace).toHaveBeenCalledWith("/chat?mode=1&panel=open");
   });
 
   it("starts each new chat with a draft nonce rather than a fake conversation", () => {
@@ -93,8 +101,16 @@ describe("AppShell", () => {
     fireEvent.click(newChat);
     fireEvent.click(newChat);
 
-    expect(push).toHaveBeenNthCalledWith(1, "/chat?mode=work&draft=draft-1");
-    expect(push).toHaveBeenNthCalledWith(2, "/chat?mode=work&draft=draft-2");
+    expect(push).toHaveBeenNthCalledWith(1, "/chat?mode=2&draft=draft-1");
+    expect(push).toHaveBeenNthCalledWith(2, "/chat?mode=2&draft=draft-2");
     expect(push.mock.calls.flat().join(" ")).not.toContain("conversation=");
   });
+  it.each(["/knowledge", "/knowledge/kb-1", "/mcp", "/mcp/server-1", "/assistants", "/assistants/resume-screening"])("hides mode switching on shared resource %s without losing work navigation", pathname => {
+    pageState.pathname = pathname;
+    render(<AuthProvider><ModeProvider><AppShell title="共享资源">资源</AppShell></ModeProvider></AuthProvider>);
+    expect(screen.queryByRole("button", { name: "决策" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "工作" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "新对话" })).toHaveAttribute("href", "/chat?mode=2");
+  });
+
 });

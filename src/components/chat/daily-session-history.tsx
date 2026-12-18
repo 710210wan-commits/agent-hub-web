@@ -1,17 +1,20 @@
 "use client";
 
-import { Clock3, Pencil } from "lucide-react";
+import { Clock3, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
+import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { useDailySessionStore } from "@/features/chat/session/daily-session-store";
+import { useDailySessionAuthBridge } from "@/features/chat/session/use-daily-session-auth-bridge";
 import type { DailySessionClient } from "@/features/chat/transports/daily-session-client";
 import type { ConversationMetadata } from "@/features/chat/transports/daily-session-contract";
-import { useAuth } from "@/providers/auth-provider";
+
+import { DailySessionAuthNotice } from "./daily-session-auth-notice";
 
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
   year: "numeric",
@@ -23,50 +26,33 @@ const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
 });
 
 export function DailySessionHistory({ client }: { client: DailySessionClient }) {
-  const { status } = useAuth();
-  // 统一登录态（Task 7）：完整登录才请求持久会话；演示态页面内引导，
-  // anonymous/checking 由根布局 AuthBoundary 接管，这里同样落引导。
-  if (status !== "authenticated") {
-    return (
-      <section className="daily-history">
-        <EmptyState
-          description="历史持久会话需要使用完整账号登录后查看"
-          title="登录后使用历史会话"
-        />
-      </section>
-    );
-  }
-  return <DailySessionHistoryContent client={client} />;
+  const auth = useDailySessionAuthBridge();
+  if (!auth.enabled) return <DailySessionAuthNotice />;
+
+  return (
+    <AuthenticatedDailySessionHistory
+      client={client}
+      identityGeneration={auth.identityGeneration}
+      onAuthRequired={auth.onAuthRequired}
+    />
+  );
 }
 
-function DailySessionHistoryContent({ client }: { client: DailySessionClient }) {
-  const { identityGeneration, status, invalidate } = useAuth();
-  // 401 分流（与知识库桥接同一口径）：按调用时刻的真实状态判断，
-  // 仅完整登录态的会话失效才 invalidate 全局回登录页。
-  const statusRef = useRef(status);
-  useEffect(() => {
-    statusRef.current = status;
-  }, [status]);
-  const onAuthRequired = useCallback(() => {
-    if (statusRef.current === "authenticated") invalidate();
-  }, [invalidate]);
+function AuthenticatedDailySessionHistory({
+  client,
+  identityGeneration,
+  onAuthRequired,
+}: {
+  client: DailySessionClient;
+  identityGeneration: number;
+  onAuthRequired(): void;
+}) {
   const store = useDailySessionStore(client, identityGeneration, {
     onAuthRequired,
   });
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
-
-  const navigateAfterCreate = async (retry: boolean) => {
-    const result = retry
-      ? await store.retryCreate()
-      : await store.createConversation();
-    if (result.status === "created") {
-      router.push(
-        `/chat?mode=daily&conversation=${encodeURIComponent(result.conversationId)}`,
-      );
-    }
-  };
 
   const startRename = (conversation: ConversationMetadata) => {
     store.clearRenameError();
@@ -89,31 +75,16 @@ function DailySessionHistoryContent({ client }: { client: DailySessionClient }) 
       <div className="daily-history-toolbar">
         <button
           className="primary-button"
-          disabled={store.createStatus === "creating"}
-          onClick={() => void navigateAfterCreate(false)}
+          onClick={() => router.push("/chat?mode=1")}
           type="button"
         >
-          {store.createStatus === "creating" ? "正在创建…" : "新建持久会话"}
+          新对话
         </button>
       </div>
 
-      {store.createError ? (
+      {store.renameError || store.deleteError ? (
         <div className="inline-error daily-history-feedback" role="alert">
-          <span>{store.createError}</span>
-          <button
-            className="text-button"
-            disabled={store.createStatus === "creating"}
-            onClick={() => void navigateAfterCreate(true)}
-            type="button"
-          >
-            重试创建
-          </button>
-        </div>
-      ) : null}
-
-      {store.renameError ? (
-        <div className="inline-error daily-history-feedback" role="alert">
-          {store.renameError}
+          {store.renameError || store.deleteError}
         </div>
       ) : null}
 
@@ -124,6 +95,11 @@ function DailySessionHistoryContent({ client }: { client: DailySessionClient }) 
         setDraftTitle,
         startRename,
         submitRename,
+        removeConversation: (conversation) => {
+          if (window.confirm(`删除“${conversation.title || "未命名会话"}”？删除后无法继续查看此会话。`)) {
+            void store.deleteConversation(conversation.conversationId);
+          }
+        },
         cancelRename: () => {
           setEditingId(null);
           setDraftTitle("");
@@ -143,15 +119,16 @@ function renderHistoryContent(input: {
   startRename(conversation: ConversationMetadata): void;
   submitRename(event: FormEvent<HTMLFormElement>): Promise<void>;
   cancelRename(): void;
+  removeConversation(conversation: ConversationMetadata): void;
 }) {
   const { store } = input;
   if (store.status === "loading") {
-    return <LoadingState label="正在加载日常历史…" />;
+    return <LoadingState label="正在加载决策历史…" />;
   }
   if (store.status === "error") {
     return (
       <div className="daily-history-state">
-        <ErrorState message={store.errorMessage ?? "日常历史加载失败，请稍后重试"} />
+        <ErrorState message={store.errorMessage ?? "决策历史加载失败，请稍后重试"} />
         <button className="secondary-button" onClick={() => void store.retry()} type="button">
           重试加载
         </button>
@@ -163,64 +140,43 @@ function renderHistoryContent(input: {
     <>
       {store.conversations.length === 0 ? (
         <EmptyState
-          description="新建持久会话后，会话将显示在这里"
-          title="暂无日常历史会话"
+          description="首次发送消息后，会话将显示在这里"
+          title="暂无决策历史会话"
         />
       ) : (
-        <ul aria-label="日常历史会话" className="history-list">
-          {store.conversations.map((conversation) => (
-            <li className="daily-history-item" key={conversation.conversationId}>
-              {input.editingId === conversation.conversationId ? (
-                <form className="daily-history-rename" onSubmit={input.submitRename}>
-                  <label>
-                    <span className="sr-only">会话标题</span>
-                    <input
-                      aria-label="会话标题"
-                      autoFocus
-                      maxLength={200}
-                      onChange={(event) => input.setDraftTitle(event.target.value)}
-                      required
-                      value={input.draftTitle}
-                    />
-                  </label>
-                  <button
-                    className="primary-button"
-                    disabled={store.renamingId === conversation.conversationId}
-                    type="submit"
-                  >
-                    保存
-                  </button>
-                  <button className="text-button" onClick={input.cancelRename} type="button">
-                    取消
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <Link
-                    className="history-item daily-history-link"
-                    href={`/chat?mode=daily&conversation=${encodeURIComponent(conversation.conversationId)}`}
-                  >
-                    <Clock3 aria-hidden="true" size={17} />
-                    <span className="history-item-copy">
-                      <strong>{conversation.title || "未命名会话"}</strong>
+        <>
+        <section aria-labelledby="recent-conversations-title" className="daily-history-group">
+          <h2 id="recent-conversations-title">最近会话</h2>
+          <ul aria-label="最近会话" className="history-list">
+            {store.conversations.slice(0, 5).map((conversation) => (
+              <li key={`recent:${conversation.conversationId}`}>
+                <Link className="history-item daily-history-recent-link" href={conversationHref(conversation)}>
+                  <Clock3 aria-hidden="true" size={16} />
+                  <span className="history-item-copy">
+                    <strong>{conversation.title || "未命名会话"}</strong>
+                    <span className="daily-history-recent-kind">
+                      {historyGroups.find(group => group.id === (conversation.assistantId ?? null))?.label ?? "通用助手"}
                     </span>
-                    <time dateTime={conversation.updatedAt}>
-                      {dateFormatter.format(new Date(conversation.updatedAt))}
-                    </time>
-                  </Link>
-                  <button
-                    aria-label={`重命名 ${conversation.title || "未命名会话"}`}
-                    className="daily-history-rename-button"
-                    onClick={() => input.startRename(conversation)}
-                    type="button"
-                  >
-                    <Pencil aria-hidden="true" size={14} />
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                  </span>
+                  <time dateTime={conversation.updatedAt}>{dateFormatter.format(new Date(conversation.updatedAt))}</time>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {historyGroups.map(group => {
+          const items = store.conversations.filter(conversation => group.id === null
+            ? !conversation.assistantId : conversation.assistantId === group.id);
+          return items.length > 0 ? (
+            <section className="daily-history-group" key={group.label}>
+              <h2>{group.label}</h2>
+              <ul aria-label={group.listLabel} className="history-list">
+                {items.map(conversation => <HistoryRow key={conversation.conversationId} conversation={conversation} input={input} />)}
+              </ul>
+            </section>
+          ) : null;
+        })}
+        </>
       )}
       {store.nextCursor ? (
         <div className="daily-history-load-more">
@@ -241,4 +197,72 @@ function renderHistoryContent(input: {
       ) : null}
     </>
   );
+}
+
+const historyGroups = [
+  { id: "resume-screening", label: "简历筛选助手", listLabel: "简历筛选助手会话" },
+  { id: RESUME_ANALYSIS_ID, label: "单份简历分析", listLabel: "单份简历分析会话" },
+  { id: null, label: "通用助手", listLabel: "决策历史会话" },
+];
+
+function HistoryRow({ conversation, input }: {
+  conversation: ConversationMetadata;
+  input: Parameters<typeof renderHistoryContent>[0];
+}) {
+  const { store } = input;
+  const title = conversation.title || "未命名会话";
+  return (
+    <li className="daily-history-item">
+      {input.editingId === conversation.conversationId ? (
+        <form className="daily-history-rename" onSubmit={input.submitRename}>
+          <label>
+            <span className="sr-only">会话标题</span>
+            <input
+              aria-label="会话标题"
+              autoFocus
+              maxLength={200}
+              onChange={event => input.setDraftTitle(event.target.value)}
+              required
+              value={input.draftTitle}
+            />
+          </label>
+          <button className="primary-button" disabled={store.renamingId === conversation.conversationId} type="submit">保存</button>
+          <button className="text-button" onClick={input.cancelRename} type="button">取消</button>
+        </form>
+      ) : (
+        <>
+          <Link className="history-item daily-history-link" href={conversationHref(conversation)}>
+            <Clock3 aria-hidden="true" size={17} />
+            <span className="history-item-copy"><strong>{title}</strong></span>
+            <time dateTime={conversation.updatedAt}>{dateFormatter.format(new Date(conversation.updatedAt))}</time>
+          </Link>
+          <button
+            aria-label={`重命名 ${title}`}
+            className="daily-history-rename-button"
+            disabled={Boolean(store.deletingId)}
+            onClick={() => input.startRename(conversation)}
+            type="button"
+          >
+            <Pencil aria-hidden="true" size={14} />
+          </button>
+          <button
+            aria-label={`删除 ${title}`}
+            className="daily-history-rename-button daily-history-delete-button"
+            disabled={Boolean(store.deletingId) || Boolean(store.renamingId)}
+            onClick={() => input.removeConversation(conversation)}
+            type="button"
+          >
+            <Trash2 aria-hidden="true" size={14} />
+          </button>
+        </>
+      )}
+    </li>
+  );
+}
+
+function conversationHref(conversation: ConversationMetadata): string {
+  const assistant = conversation.assistantId
+    ? `&assistant=${encodeURIComponent(conversation.assistantId)}`
+    : "";
+  return `/chat?mode=1${assistant}&conversation=${encodeURIComponent(conversation.conversationId)}`;
 }

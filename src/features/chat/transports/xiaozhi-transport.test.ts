@@ -7,7 +7,7 @@ import { createXiaozhiTransport } from "./xiaozhi-transport";
 const emptySelection = {
   knowledgeBaseIds: [],
   skillIds: [],
-  mcpIds: [],
+  mcpServerIds: [],
 };
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -31,7 +31,9 @@ function sse(event: string, data: unknown, id?: string): string {
 }
 
 async function collect(stream: AsyncIterable<ChatStreamEvent>) {
-  return Array.fromAsync(stream);
+  const events: ChatStreamEvent[] = [];
+  for await (const event of stream) events.push(event);
+  return events;
 }
 
 describe("xiaozhi transport", () => {
@@ -136,7 +138,7 @@ describe("xiaozhi transport", () => {
         content: "错误入口",
         selection: emptySelection,
       }),
-    ).rejects.toThrow("办公场景");
+    ).rejects.toThrow("工作场景");
     await expect(
       transport.createRun({
         mode: "work",

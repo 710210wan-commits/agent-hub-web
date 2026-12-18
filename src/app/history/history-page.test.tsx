@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { GlobalAuthClient } from "@/features/auth/global-auth-client";
 import { AuthProvider } from "@/providers/auth-provider";
 import { ModeProvider } from "@/providers/mode-provider";
 
@@ -16,20 +15,17 @@ const mocks = vi.hoisted(() => {
   const createConversation = vi.fn();
   const renameConversation = vi.fn();
   const dailyClient = {
-    getAuthStatus,
-    login: vi.fn(),
-    logout,
     listConversations,
     createConversation,
     loadSnapshot: vi.fn(),
     loadMessages: vi.fn(),
     renameConversation,
   };
-  const authClient = {
-    getAuthStatus: vi.fn(),
+  const globalAuthClient = {
+    getAuthStatus,
     login: vi.fn(),
     loginDemo: vi.fn(),
-    logout: vi.fn(),
+    logout,
   };
   return {
     search: "mode=work",
@@ -43,7 +39,7 @@ const mocks = vi.hoisted(() => {
     createConversation,
     renameConversation,
     dailyClient,
-    authClient,
+    globalAuthClient,
     createDailySessionClient: vi.fn(() => dailyClient),
     createXiaozhiTransport: vi.fn(() => ({
       kind: "xiaozhi" as const,
@@ -75,7 +71,7 @@ vi.mock("@/features/chat/transports/daily-session-client", async (importOriginal
 
 function renderPage() {
   return render(
-    <AuthProvider client={mocks.authClient as GlobalAuthClient}>
+    <AuthProvider client={mocks.globalAuthClient}>
       <ModeProvider>
         <HistoryPage />
       </ModeProvider>
@@ -111,13 +107,6 @@ describe("HistoryPage", () => {
       },
     });
     mocks.logout.mockReset().mockResolvedValue(undefined);
-    mocks.authClient.getAuthStatus.mockReset().mockResolvedValue({
-      enabled: true,
-      user: { id: "daily-user", displayName: "日常用户" },
-    });
-    mocks.authClient.login.mockReset();
-    mocks.authClient.loginDemo.mockReset();
-    mocks.authClient.logout.mockReset().mockResolvedValue(undefined);
     mocks.listConversations.mockReset().mockResolvedValue({
       conversations: [],
       nextCursor: null,
@@ -151,7 +140,7 @@ describe("HistoryPage", () => {
 
     renderPage();
 
-    const list = await screen.findByRole("list", { name: "办公历史会话" });
+    const list = await screen.findByRole("list", { name: "工作历史会话" });
     expect(
       within(list)
         .getAllByRole("link")
@@ -164,7 +153,7 @@ describe("HistoryPage", () => {
     expect(within(list).getAllByText("置顶")).toHaveLength(2);
     expect(within(list).getByRole("link", { name: /置顶较早/ })).toHaveAttribute(
       "href",
-      "/chat?mode=work&conversation=thread%2F..%2F%3Fx%3D1%23frag",
+      "/chat?mode=2&conversation=thread%2F..%2F%3Fx%3D1%23frag",
     );
   });
 
@@ -173,13 +162,13 @@ describe("HistoryPage", () => {
     mocks.listSessions.mockReturnValue(pending.promise);
     renderPage();
 
-    expect(screen.getByRole("status")).toHaveTextContent("正在加载办公历史");
+    expect(screen.getByRole("status")).toHaveTextContent("正在加载工作历史");
 
     await act(async () => {
       pending.resolve([]);
       await pending.promise;
     });
-    expect(await screen.findByText("暂无办公历史会话")).toBeInTheDocument();
+    expect(await screen.findByText("暂无工作历史会话")).toBeInTheDocument();
   });
 
   it("shows a safe error state when session loading fails", async () => {
@@ -205,12 +194,16 @@ describe("HistoryPage", () => {
 
     renderPage();
 
-    expect(await screen.findByText("暂无日常历史会话")).toBeInTheDocument();
+    expect(await screen.findByText("暂无决策历史会话")).toBeInTheDocument();
     expect(screen.getByText("日常用户")).toBeInTheDocument();
     expect(screen.queryByText("不应出现的办公记录")).not.toBeInTheDocument();
     expect(mocks.createXiaozhiTransport).not.toHaveBeenCalled();
     expect(mocks.listSessions).not.toHaveBeenCalled();
     expect(mocks.listConversations).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("button", { name: "退出登录" })).toHaveLength(1);
+    expect(
+      screen.queryByRole("heading", { name: "登录日常会话" }),
+    ).not.toBeInTheDocument();
   });
 
   it("aborts the old work request and ignores its result after switching daily", async () => {
@@ -232,7 +225,7 @@ describe("HistoryPage", () => {
 
     mocks.search = "mode=daily";
     view.rerender(
-      <AuthProvider client={mocks.authClient as GlobalAuthClient}>
+      <AuthProvider client={mocks.globalAuthClient}>
         <ModeProvider>
           <HistoryPage />
         </ModeProvider>
@@ -251,7 +244,7 @@ describe("HistoryPage", () => {
       ]);
       await pending.promise;
     });
-    expect(await screen.findByText("暂无日常历史会话")).toBeInTheDocument();
+    expect(await screen.findByText("暂无决策历史会话")).toBeInTheDocument();
     expect(screen.queryByText("迟到的办公记录")).not.toBeInTheDocument();
   });
 });

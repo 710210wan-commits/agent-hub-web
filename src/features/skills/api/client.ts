@@ -61,7 +61,7 @@ export class SkillMarketClient {
   private readonly timeoutMs: number;
 
   constructor(options: SkillMarketClientOptions = {}) {
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
@@ -256,7 +256,7 @@ function assertDaily(mode: SkillMarketMode): asserts mode is "daily" {
       recovery: "back",
       retryable: false,
       status: 409,
-      userMessage: "办公场景暂未接入 Skill Market。",
+      userMessage: "工作场景暂未接入 Skill Market。",
     });
   }
 }

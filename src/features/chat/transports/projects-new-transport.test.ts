@@ -41,7 +41,7 @@ async function nextEvent(stream: AsyncIterable<ChatStreamEvent>) {
 const emptySelection = {
   knowledgeBaseIds: [],
   skillIds: [],
-  mcpIds: [],
+  mcpServerIds: [],
 };
 
 function jsonResponse(body: unknown, status = 200) {
@@ -101,7 +101,7 @@ describe("projects-new transport", () => {
         content: "生成办公报告",
         selection: emptySelection,
       }),
-    ).rejects.toThrow("办公场景 Loop 尚未接入");
+    ).rejects.toThrow("工作场景 Loop 尚未接入");
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
@@ -1243,6 +1243,7 @@ describe("projects-new transport", () => {
       revision: 1,
       status: "committed",
       artifactRefs: [],
+      capabilitySelection: null,
       createdAt: "2026-12-10T02:00:00.000Z",
     };
 
@@ -1280,6 +1281,7 @@ describe("projects-new transport", () => {
         jsonResponse({
           conversation: snapshotConversation,
           activeTurn: null,
+          partialOutput: null,
           messages: [
             {
               ...snapshotMessage,

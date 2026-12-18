@@ -1,0 +1,10 @@
+{
+  "artifact": "conversation.v1.json",
+  "contractId": "conversation.v1",
+  "operationCount": 19,
+  "schemaVersion": "0.2.0",
+  "sha256": "68ccd88c0831fdf9886518164644cc12d68705f60fb837ec1b229029f3ed3ca4",
+  "sourceCommit": "d2b076e4cec3d2810793c6b00ece1d4091f881f4",
+  "sourcePath": "api/openapi/conversation.v1.json",
+  "sourceRepository": "DSI"
+}

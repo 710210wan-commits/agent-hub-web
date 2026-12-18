@@ -80,17 +80,10 @@ describe("ChatPage", () => {
     expect(screen.queryByText(/能力介绍/)).not.toBeInTheDocument();
   });
 
-  it("blocks real submission when a capability is selected", async () => {
-    const transport = makeTransport("projects-new", []);
-    renderChat(transport);
-
-    fireEvent.click(screen.getByRole("button", { name: /^知识库/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "项目资料库" }));
-    submit();
-
-    expect(await screen.findByText("当前后端尚未接入所选能力")).toBeInTheDocument();
-    expect(transport.createRun).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: "消息" })).toHaveValue("分析本周风险");
+  it("does not offer static capability choices on the legacy task transport", () => {
+    renderChat(makeTransport("projects-new", []));
+    expect(screen.getByRole("button", { name: /^知识库/ })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: "项目资料库" })).not.toBeInTheDocument();
   });
 
   it("does not submit while a Chinese IME composition is being confirmed", () => {
@@ -119,8 +112,10 @@ describe("ChatPage", () => {
     submit();
 
     expect(await screen.findByText("主要风险")).toBeInTheDocument();
+    const processButton = screen.getByRole("button", { name: "展开工作过程" });
     expect(screen.getByText("已完成 3 个步骤")).toBeInTheDocument();
-    expect(screen.queryByText("正在读取项目资料")).not.toBeInTheDocument();
+    fireEvent.click(processButton);
+    expect(screen.getByText("已读取项目资料")).toBeInTheDocument();
   });
 
   it("keeps the current activity visible and records prior safe steps", async () => {
@@ -243,21 +238,14 @@ describe("ChatPage", () => {
     expect(screen.queryByText("正在调用SQL 查询")).not.toBeInTheDocument();
   });
 
-  it("retains selected capabilities as the next-turn default", async () => {
+  it("sends empty capability arrays from the legacy mock page", async () => {
     const transport = makeTransport("mock", [{ type: "answer.done", content: "完成" }]);
     renderChat(transport);
-    fireEvent.click(screen.getByRole("button", { name: /^知识库/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "项目资料库" }));
     submit();
-
     await waitFor(() => expect(transport.createRun).toHaveBeenCalledOnce());
-    expect(transport.createRun).toHaveBeenCalledWith(
-      expect.objectContaining({
-        selection: expect.objectContaining({ knowledgeBaseIds: ["project"] }),
-      }),
-      expect.any(AbortSignal),
-    );
-    expect(screen.getByRole("button", { name: "知识库 · 1" })).toBeInTheDocument();
+    expect(transport.createRun).toHaveBeenCalledWith(expect.objectContaining({
+      selection: { knowledgeBaseIds: [], skillIds: [], mcpServerIds: [] },
+    }), expect.any(AbortSignal));
   });
 
   it("shows work capabilities as server-preconfigured and not selectable", () => {
@@ -265,7 +253,7 @@ describe("ChatPage", () => {
     renderChat(makeTransport("xiaozhi", []));
 
     expect(
-      screen.getByText("办公智能体已预配置知识库、Skill 与 MCP"),
+      screen.getByText("工作智能体已预配置知识库、Skill 与 MCP"),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^知识库/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^Skill/ })).toBeDisabled();
@@ -324,5 +312,33 @@ describe("MessageContent", () => {
     expect(screen.getByRole("columnheader", { name: "查询对象" })).toBeInTheDocument();
     expect(screen.getByText("public.ais_current_states")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("keeps an unfinished streaming code fence readable", () => {
+    render(<MessageContent content={"```ts\nconst partial = true"} streaming />);
+    expect(screen.getByText("const partial = true")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("正在生成");
+  });
+
+  it("renders structured answers and keeps wide tables scrollable", () => {
+    const { container } = render(
+      <MessageContent
+        content={[
+          "## 索引的工作原理",
+          "",
+          "- 降低读取范围",
+          "- 支持多表关联",
+          "",
+          "| 优点 | 说明 |",
+          "| --- | --- |",
+          "| 查询优化 | 快速定位记录 |",
+        ].join("\n")}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "索引的工作原理", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("list")).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(container.querySelector(".message-table-scroll > table")).toBeInTheDocument();
   });
 });

@@ -15,6 +15,11 @@ const mocks = vi.hoisted(() => {
   const getAuthStatus = vi.fn();
   const loadSnapshot = vi.fn();
   const loadMessages = vi.fn();
+  const createConversation = vi.fn();
+  const submitTurn = vi.fn();
+  const listEvents = vi.fn();
+  const streamEvents = vi.fn(async function* () {});
+  const cancelTurn = vi.fn();
   const dailyTransport: ChatTransport = {
     kind: "mock",
     capabilities: { selections: true, answerDeltas: true, resume: true },
@@ -45,17 +50,25 @@ const mocks = vi.hoisted(() => {
     },
   };
   const dailySessionClient = {
-    getAuthStatus,
-    login: vi.fn(),
-    logout: vi.fn(async () => undefined),
     listConversations: vi.fn(),
-    createConversation: vi.fn(),
+    createConversation,
     loadSnapshot,
     loadMessages,
     renameConversation: vi.fn(),
+    deleteConversation: vi.fn(),
+    submitTurn,
+    listEvents,
+    streamEvents,
+    cancelTurn,
+  };
+  const globalAuthClient = {
+    getAuthStatus,
+    login: vi.fn(),
+    loginDemo: vi.fn(),
+    logout: vi.fn(),
   };
   return {
-    search: "mode=work",
+    search: "mode=2",
     replace,
     push,
     dailyLoadSession,
@@ -63,7 +76,13 @@ const mocks = vi.hoisted(() => {
     getAuthStatus,
     loadSnapshot,
     loadMessages,
+    createConversation,
+    submitTurn,
+    listEvents,
+    streamEvents,
+    cancelTurn,
     dailySessionClient,
+    globalAuthClient,
     dailyTransport,
     workTransport,
     createChatTransport: vi.fn(() => dailyTransport),
@@ -108,7 +127,7 @@ vi.mock("@/features/chat/transports/daily-session-client", async (importOriginal
 
 function renderRoute() {
   return render(
-    <AuthProvider>
+    <AuthProvider client={mocks.globalAuthClient}>
       <ModeProvider>
         <ChatRoute />
       </ModeProvider>
@@ -118,7 +137,7 @@ function renderRoute() {
 
 describe("ChatRoute", () => {
   beforeEach(() => {
-    mocks.search = "mode=work";
+    mocks.search = "mode=2";
     mocks.replace.mockClear();
     mocks.push.mockClear();
     mocks.dailyLoadSession.mockReset();
@@ -145,7 +164,7 @@ describe("ChatRoute", () => {
         status: "open",
         archivedAt: null,
         version: 1,
-        lastEventSeq: "2",
+        lastEventSeq: "0",
         lastTurnIndex: "1",
         createdAt: "2026-11-09T00:00:00.000Z",
         updatedAt: "2026-11-09T01:00:00.000Z",
@@ -162,13 +181,47 @@ describe("ChatRoute", () => {
           revision: 1,
           status: "committed",
           artifactRefs: [],
+          capabilitySelection: null,
           createdAt: "2026-11-09T01:00:00.000Z",
         },
       ],
       nextCursor: null,
-      lastEventSeq: "2",
+      lastEventSeq: "0",
     });
     mocks.loadMessages.mockReset();
+    mocks.createConversation.mockReset().mockResolvedValue({
+      conversation: {
+        conversationId: "10000000-0000-4000-8000-000000000001",
+        scenarioId: "daily",
+        agentKey: "agent-loop",
+        title: "首轮问题",
+        status: "open",
+        archivedAt: null,
+        version: 1,
+        lastEventSeq: "0",
+        lastTurnIndex: "0",
+        createdAt: "2026-11-09T00:00:00.000Z",
+        updatedAt: "2026-11-09T00:00:00.000Z",
+      },
+      reused: false,
+    });
+    mocks.submitTurn.mockReset().mockResolvedValue({
+      conversationId: "10000000-0000-4000-8000-000000000001",
+      turnId: "20000000-0000-4000-8000-000000000002",
+      taskId: "30000000-0000-4000-8000-000000000003",
+      userMessageId: "40000000-0000-4000-8000-000000000004",
+      acceptedEventSeq: "1",
+      status: "queued",
+      reused: false,
+    });
+    mocks.listEvents.mockReset().mockResolvedValue({
+      events: [],
+      nextAfterSeq: "0",
+      lastEventSeq: "0",
+      hasMore: false,
+    });
+    mocks.streamEvents.mockReset().mockImplementation(async function* () {});
+    mocks.cancelTurn.mockReset();
     vi.stubEnv("NEXT_PUBLIC_E2E_SCENARIOS", "1");
   });
 
@@ -180,14 +233,14 @@ describe("ChatRoute", () => {
     expect(mocks.createChatTransport).not.toHaveBeenCalled();
   });
 
-  it("keeps daily mode on the existing transport", () => {
-    mocks.search = "mode=daily";
+  it("keeps ordinary daily mode on the unified transport", async () => {
+    mocks.search = "mode=1";
     renderRoute();
 
-    expect(screen.getByRole("textbox", { name: "消息" })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "消息" })).toBeInTheDocument();
     expect(mocks.createChatTransport).toHaveBeenCalledOnce();
-    expect(mocks.createXiaozhiTransport).not.toHaveBeenCalled();
     expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
+    expect(mocks.createXiaozhiTransport).not.toHaveBeenCalled();
   });
 
   it("loads a daily conversation into the interactive chat for continuation", async () => {
@@ -218,7 +271,7 @@ describe("ChatRoute", () => {
   });
 
   it("replaces draft URL with the newly persisted daily conversation", async () => {
-    mocks.search = "mode=daily&draft=nonce-daily";
+    mocks.search = "mode=1&draft=nonce-daily";
     vi.mocked(mocks.dailyTransport.createRun).mockResolvedValueOnce({
       runId: "daily-run",
       sessionId: "10000000-0000-4000-8000-000000000001",
@@ -235,15 +288,64 @@ describe("ChatRoute", () => {
       "https://agent-hub.test",
     );
     expect(replaced.pathname).toBe("/chat");
-    expect(replaced.searchParams.get("mode")).toBe("daily");
+    expect(replaced.searchParams.get("mode")).toBe("1");
     expect(replaced.searchParams.get("conversation")).toBe(
       "10000000-0000-4000-8000-000000000001",
     );
     expect(replaced.searchParams.has("draft")).toBe(false);
   });
 
+  it("hydrates an assistant conversation through the canonical Daily client", async () => {
+    mocks.search =
+      "mode=1&assistant=resume-screening&conversation=10000000-0000-4000-8000-000000000001";
+    renderRoute();
+
+    expect(await screen.findByText("日常持久回答")).toBeInTheDocument();
+    expect(mocks.loadSnapshot).toHaveBeenCalledWith(
+      "10000000-0000-4000-8000-000000000001",
+      expect.any(AbortSignal),
+    );
+    expect(screen.getByText("简历筛选助手")).toBeInTheDocument();
+  });
+
+  it("replaces the first assistant URL without restarting its canonical controller", async () => {
+    mocks.search = "mode=1&assistant=resume-screening&panel=open";
+    const view = renderRoute();
+
+    fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
+      target: { value: "首轮问题" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
+    const replaced = new URL(
+      String(mocks.replace.mock.calls[0]?.[0]),
+      "https://agent-hub.test",
+    );
+    expect(replaced.pathname).toBe("/chat");
+    expect(replaced.searchParams.get("mode")).toBe("1");
+    expect(replaced.searchParams.get("conversation")).toBe(
+      "10000000-0000-4000-8000-000000000001",
+    );
+    expect(replaced.searchParams.get("panel")).toBe("open");
+
+    mocks.search =
+      "mode=1&assistant=resume-screening&conversation=10000000-0000-4000-8000-000000000001&panel=open";
+    view.rerender(
+      <AuthProvider client={mocks.globalAuthClient}>
+        <ModeProvider>
+          <ChatRoute />
+        </ModeProvider>
+      </AuthProvider>,
+    );
+
+    expect(mocks.createConversation).toHaveBeenCalledOnce();
+    expect(mocks.submitTurn).toHaveBeenCalledOnce();
+    expect(mocks.loadSnapshot).toHaveBeenCalledOnce();
+  });
+
   it("never lets the E2E real-backend override replace work transport", () => {
-    mocks.search = "mode=work&backend=real";
+    mocks.search = "mode=2&backend=real";
     renderRoute();
 
     expect(mocks.createXiaozhiTransport).toHaveBeenCalledOnce();
@@ -251,7 +353,7 @@ describe("ChatRoute", () => {
   });
 
   it("loads work conversations only through the work transport", async () => {
-    mocks.search = "mode=work&conversation=thread-work";
+    mocks.search = "mode=2&conversation=thread-work";
     mocks.workLoadSession.mockResolvedValue({
       session: {
         id: "thread-work",
@@ -275,7 +377,7 @@ describe("ChatRoute", () => {
   });
 
   it("replaces draft URL with the newly persisted work conversation", async () => {
-    mocks.search = "mode=work&draft=nonce-1&panel=open";
+    mocks.search = "mode=2&draft=nonce-1&panel=open";
     renderRoute();
     fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
       target: { value: "生成周报" },
@@ -288,14 +390,14 @@ describe("ChatRoute", () => {
       "https://agent-hub.test",
     );
     expect(replaced.pathname).toBe("/chat");
-    expect(replaced.searchParams.get("mode")).toBe("work");
+    expect(replaced.searchParams.get("mode")).toBe("2");
     expect(replaced.searchParams.get("conversation")).toBe("thread/created");
     expect(replaced.searchParams.get("panel")).toBe("open");
     expect(replaced.searchParams.has("draft")).toBe(false);
   });
 
   it("keeps the active stream mounted when its new conversation reaches the URL", async () => {
-    mocks.search = "mode=work&draft=nonce-live";
+    mocks.search = "mode=2&draft=nonce-live";
     const view = renderRoute();
     fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
       target: { value: "保持当前回答" },
@@ -303,9 +405,9 @@ describe("ChatRoute", () => {
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
     expect(await screen.findByText("办公回答")).toBeInTheDocument();
 
-    mocks.search = "mode=work&conversation=thread%2Fcreated";
+    mocks.search = "mode=2&conversation=thread%2Fcreated";
     view.rerender(
-      <AuthProvider>
+      <AuthProvider client={mocks.globalAuthClient}>
         <ModeProvider>
           <ChatRoute />
         </ModeProvider>

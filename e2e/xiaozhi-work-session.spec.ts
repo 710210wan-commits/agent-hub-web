@@ -25,11 +25,13 @@ test("work mode persists, restores, continues, cancels, and stays isolated from 
   page,
   request,
 }) => {
+  test.skip(
+    process.env.RUN_XIAOZHI_REAL_E2E !== "1",
+    "requires explicit RUN_XIAOZHI_REAL_E2E=1 opt-in",
+  );
   const apiKey = process.env.XIAOZHI_API_KEY;
   const apiKeyPrefix = ["yx", "key_"].join("");
-  if (!apiKey?.startsWith(apiKeyPrefix)) {
-    throw new Error("Task7 requires a temporary server-only Xiaozhi key");
-  }
+  test.skip(!apiKey?.startsWith(apiKeyPrefix), "requires a temporary server-only Xiaozhi key");
 
   const marker = `AH-E2E-${Date.now()}`;
   const firstPrompt = `${marker} 请用两句简短纯文本确认办公会话可用，不要使用 Markdown。`;
@@ -66,7 +68,7 @@ test("work mode persists, restores, continues, cancels, and stays isolated from 
     }
   });
 
-  await page.goto("/chat?mode=work");
+  await page.goto("/chat?mode=2");
   await installObservationRecorder(page);
 
   const firstRunId = await sendAndWait(page, firstPrompt, runIds, 0);
@@ -86,7 +88,7 @@ test("work mode persists, restores, continues, cancels, and stays isolated from 
   );
   expect(new Set(observations.assistantSnapshots).size).toBeGreaterThan(1);
 
-  await page.goto("/history?mode=work");
+  await page.goto("/history?mode=2");
   const persistedSession = page.getByRole("link", {
     name: new RegExp(marker),
   });
@@ -130,10 +132,10 @@ test("work mode persists, restores, continues, cancels, and stays isolated from 
     )
     .toMatch(/^(aborted|canceled|cancelled|stopped)$/);
 
-  await page.getByRole("button", { name: "日常" }).click();
+  await page.getByRole("button", { name: "决策" }).click();
   await expect(page.getByRole("heading", { name: "今天想聊些什么？" })).toBeVisible();
   await expect(page.getByText(marker, { exact: false })).toHaveCount(0);
-  await page.goto("/history?mode=daily");
+  await page.goto("/history?mode=1");
   await expect(page.getByText("日常历史待 session 接入")).toBeVisible();
   await expect(page.getByText(marker, { exact: false })).toHaveCount(0);
 

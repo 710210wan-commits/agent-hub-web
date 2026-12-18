@@ -44,7 +44,7 @@ function hasSelections(input: CreateChatRunInput): boolean {
   return (
     input.selection.knowledgeBaseIds.length > 0 ||
     input.selection.skillIds.length > 0 ||
-    input.selection.mcpIds.length > 0
+    input.selection.mcpServerIds.length > 0
   );
 }
 
@@ -627,7 +627,7 @@ export function createProjectsNewTransport(
         throw new Error("当前后端尚未接入所选能力");
       }
       if (input.mode === "work") {
-        throw new Error("办公场景 Loop 尚未接入");
+        throw new Error("工作场景 Loop 尚未接入");
       }
 
       const response = await fetchFn(`${apiBaseUrl}/tasks`, {
