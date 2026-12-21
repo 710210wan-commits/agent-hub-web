@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => {
   const replace = vi.fn();
   const push = vi.fn();
   const dailyLoadSession = vi.fn();
-  const workLoadSession = vi.fn();
   const getAuthStatus = vi.fn();
   const loadSnapshot = vi.fn();
   const loadMessages = vi.fn();
@@ -34,22 +33,6 @@ const mocks = vi.hoisted(() => {
       loadSession: dailyLoadSession,
     },
   };
-  const workTransport: ChatTransport = {
-    kind: "xiaozhi",
-    capabilities: { selections: false, answerDeltas: true, resume: false },
-    createRun: vi.fn(async () => ({
-      runId: "work-run",
-      sessionId: "thread/created",
-    })),
-    streamRun: async function* () {
-      yield { type: "answer.done", content: "办公回答" } as const;
-    },
-    abortRun: vi.fn(async () => undefined),
-    sessions: {
-      listSessions: vi.fn(async () => []),
-      loadSession: workLoadSession,
-    },
-  };
   const dailySessionClient = {
     listConversations: vi.fn(),
     createConversation,
@@ -69,11 +52,10 @@ const mocks = vi.hoisted(() => {
     logout: vi.fn(),
   };
   return {
-    search: "mode=2",
+    search: "mode=1",
     replace,
     push,
     dailyLoadSession,
-    workLoadSession,
     getAuthStatus,
     loadSnapshot,
     loadMessages,
@@ -85,10 +67,8 @@ const mocks = vi.hoisted(() => {
     dailySessionClient,
     globalAuthClient,
     dailyTransport,
-    workTransport,
     createChatTransport: vi.fn(() => dailyTransport),
     createProjectsNewTransport: vi.fn(() => dailyTransport),
-    createXiaozhiTransport: vi.fn(() => workTransport),
     createDailySessionClient: vi.fn(() => dailySessionClient),
   };
 });
@@ -115,10 +95,6 @@ vi.mock("@/features/chat/transports/projects-new-transport", () => ({
   createProjectsNewTransport: mocks.createProjectsNewTransport,
 }));
 
-vi.mock("@/features/chat/transports/xiaozhi-transport", () => ({
-  createXiaozhiTransport: mocks.createXiaozhiTransport,
-}));
-
 vi.mock("@/features/chat/transports/daily-session-client", async (importOriginal) => {
   const actual = await importOriginal<
     typeof import("@/features/chat/transports/daily-session-client")
@@ -138,14 +114,12 @@ function renderRoute() {
 
 describe("ChatRoute", () => {
   beforeEach(() => {
-    mocks.search = "mode=2";
+    mocks.search = "mode=1";
     mocks.replace.mockClear();
     mocks.push.mockClear();
     mocks.dailyLoadSession.mockReset();
-    mocks.workLoadSession.mockReset();
     mocks.createChatTransport.mockClear();
     mocks.createProjectsNewTransport.mockClear();
-    mocks.createXiaozhiTransport.mockClear();
     mocks.createDailySessionClient.mockClear();
     mocks.getAuthStatus.mockReset().mockResolvedValue({
       user: {
@@ -224,14 +198,6 @@ describe("ChatRoute", () => {
     vi.stubEnv("NEXT_PUBLIC_E2E_SCENARIOS", "1");
   });
 
-  it("renders work chat with the Xiaozhi transport", async () => {
-    renderRoute();
-
-    expect(await screen.findByRole("textbox", { name: "消息" })).toBeInTheDocument();
-    expect(mocks.createXiaozhiTransport).toHaveBeenCalledOnce();
-    expect(mocks.createChatTransport).not.toHaveBeenCalled();
-  });
-
   it("keeps ordinary daily mode on the unified transport", async () => {
     mocks.search = "mode=1";
     renderRoute();
@@ -240,7 +206,6 @@ describe("ChatRoute", () => {
     expect(mocks.createChatTransport).toHaveBeenCalledOnce();
     expect(mocks.createChatTransport).toHaveBeenCalledWith(expect.anything(), expect.any(Function));
     expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
-    expect(mocks.createXiaozhiTransport).not.toHaveBeenCalled();
   });
 
   it("loads a daily conversation into the interactive chat for continuation", async () => {
@@ -344,78 +309,12 @@ describe("ChatRoute", () => {
     expect(mocks.loadSnapshot).toHaveBeenCalledOnce();
   });
 
-  it("never lets the E2E real-backend override replace work transport", async () => {
-    mocks.search = "mode=2&backend=real";
+  it("never resolves a retired thread through either native client", () => {
+    mocks.search = "mode=2&conversation=retired&backend=real";
     renderRoute();
-    await screen.findByRole("textbox", { name: "消息" });
-    expect(mocks.createXiaozhiTransport).toHaveBeenCalledOnce();
+    expect(mocks.createChatTransport).not.toHaveBeenCalled();
     expect(mocks.createProjectsNewTransport).not.toHaveBeenCalled();
-  });
-
-  it("loads work conversations only through the work transport", async () => {
-    mocks.search = "mode=2&conversation=thread-work";
-    mocks.workLoadSession.mockResolvedValue({
-      session: {
-        id: "thread-work",
-        title: "历史会话",
-        updatedAt: 2,
-        isPinned: false,
-      },
-      messages: [
-        { id: "m1", role: "user", content: "历史问题", createdAt: 1 },
-        { id: "m2", role: "assistant", content: "历史回答", createdAt: 2 },
-      ],
-    });
-    renderRoute();
-
-    expect(await screen.findByText("历史回答")).toBeInTheDocument();
-    expect(mocks.workLoadSession).toHaveBeenCalledWith(
-      "thread-work",
-      expect.any(AbortSignal),
-    );
-    expect(mocks.loadSnapshot).not.toHaveBeenCalled();
-  });
-
-  it("replaces draft URL with the newly persisted work conversation", async () => {
-    mocks.search = "mode=2&draft=nonce-1&panel=open";
-    renderRoute();
-    fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
-      target: { value: "生成周报" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "发送" }));
-
-    await waitFor(() => expect(mocks.replace).toHaveBeenCalledOnce());
-    const replaced = new URL(
-      String(mocks.replace.mock.calls[0]?.[0]),
-      "https://agent-hub.test",
-    );
-    expect(replaced.pathname).toBe("/chat");
-    expect(replaced.searchParams.get("mode")).toBe("2");
-    expect(replaced.searchParams.get("conversation")).toBe("thread/created");
-    expect(replaced.searchParams.get("panel")).toBe("open");
-    expect(replaced.searchParams.has("draft")).toBe(false);
-  });
-
-  it("keeps the active stream mounted when its new conversation reaches the URL", async () => {
-    mocks.search = "mode=2&draft=nonce-live";
-    const view = renderRoute();
-    fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
-      target: { value: "保持当前回答" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "发送" }));
-    expect(await screen.findByText("办公回答")).toBeInTheDocument();
-
-    mocks.search = "mode=2&conversation=thread%2Fcreated";
-    view.rerender(
-      <AuthProvider client={mocks.globalAuthClient}>
-        <ModeProvider>
-          <AuthBoundary><ChatRoute /></AuthBoundary>
-        </ModeProvider>
-      </AuthProvider>,
-    );
-
-    expect(screen.getByText("办公回答")).toBeInTheDocument();
-    expect(mocks.createXiaozhiTransport).toHaveBeenCalledOnce();
-    expect(mocks.workLoadSession).not.toHaveBeenCalled();
+    expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
+    expect(mocks.replace).toHaveBeenCalledWith("/chat?mode=1&notice=legacy-work");
   });
 });

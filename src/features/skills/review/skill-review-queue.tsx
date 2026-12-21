@@ -4,10 +4,8 @@ import Link from "next/link";
 
 import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
-import { SkillMarketWorkPlaceholder } from "@/features/skills/catalog/skill-catalog-plaza";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -16,8 +14,6 @@ import type { ReviewSubmissionViewModel } from "./review-view-model";
 import { useReviewQueue } from "./use-review-queue";
 
 export function SkillReviewQueue({ client }: { client?: SkillMarketClient }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillReviewQueueDaily client={client ?? getBrowserSkillMarketClient()} />;
 }
 

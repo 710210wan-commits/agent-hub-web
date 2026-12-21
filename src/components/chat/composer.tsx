@@ -16,7 +16,6 @@ function isRunning(status: ChatRunState) {
 
 export function Composer({
   input,
-  mode,
   selection,
   status,
   onChange,
@@ -36,14 +35,13 @@ export function Composer({
   onSelectionChange: (selection: ChatSelectionSnapshot) => void;
   onSend: () => void;
   onStop: () => void;
-  capabilityMode?: "selectable" | "preconfigured" | "unavailable" | "locked";
+  capabilityMode?: "selectable" | "unavailable" | "locked";
   capabilityCatalog?: ConversationCapabilityCatalog;
   capabilityNotice?: string;
   renderTools?: (sendButton: ReactNode) => ReactNode;
 }) {
   const running = isRunning(status);
-  const resolvedCapabilityMode =
-    capabilityMode ?? (mode === "work" ? "preconfigured" : "unavailable");
+  const resolvedCapabilityMode = capabilityMode ?? "unavailable";
   const capabilitiesDisabled = resolvedCapabilityMode !== "selectable";
   const sectionHint = (section?: { status: string; items: unknown[] }) => capabilitiesDisabled ? undefined
     : capabilityNotice ?? (!section ? "加载中…" : section.status === "disabled" ? "已禁用"
@@ -120,11 +118,7 @@ export function Composer({
               />
               </>
             ) : null}
-            {resolvedCapabilityMode === "preconfigured" ? (
-              <span className="composer-capability-note">
-                工作智能体已预配置知识库、Skill 与 MCP
-              </span>
-            ) : resolvedCapabilityMode === "unavailable" ? (
+            {resolvedCapabilityMode === "unavailable" ? (
               <span className="composer-capability-note">
                 当前持久会话暂未支持能力组合
               </span>

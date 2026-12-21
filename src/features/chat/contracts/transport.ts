@@ -14,7 +14,7 @@ export interface CreatedChatRun {
 }
 
 export interface ChatTransport {
-  readonly kind: "mock" | "projects-new" | "xiaozhi";
+  readonly kind: "mock" | "projects-new";
   readonly capabilities: ChatTransportCapabilities;
   readonly sessions?: ChatSessionTransport;
   createRun(input: CreateChatRunInput, signal?: AbortSignal): Promise<CreatedChatRun>;

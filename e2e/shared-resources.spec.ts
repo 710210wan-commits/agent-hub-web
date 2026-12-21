@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installGlobalAuthFixture } from "./fixtures/global-auth";
 
-test("shared KB/MCP lists stay identical across conversation modes and preserve navigation context", async ({ page }) => {
+test("shared KB/MCP lists normalize old modes and link to native chat", async ({ page }) => {
   await installGlobalAuthFixture(page);
   const resources: string[] = [];
   await page.route("**/agent-api/api/kb/databases", async route => {
@@ -22,7 +22,8 @@ test("shared KB/MCP lists stay identical across conversation modes and preserve 
         await expect(page.getByRole("heading", { name: "分类 1 共享服务", exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "分类 2 共享服务", exact: true })).toBeVisible();
       }
-      await expect(page.getByRole("link", { name: "新对话", exact: true })).toHaveAttribute("href", `/chat?mode=${mode}`);
+      await expect(page).toHaveURL(`/${resource}?mode=1`);
+      await expect(page.getByRole("link", { name: "新对话", exact: true })).toHaveAttribute("href", "/chat?mode=1");
     }
   }
   expect(new Set(resources)).toEqual(new Set(["/agent-api/api/kb/databases", "/agent-api/api/mcp/v1/servers"]));

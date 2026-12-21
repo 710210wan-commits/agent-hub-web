@@ -6,9 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { LoadingState } from "@/components/states/loading-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { SkillMarketWorkPlaceholder } from "@/features/skills/catalog/skill-catalog-plaza";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient, SkillMarketMutationResult } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -51,8 +49,6 @@ interface ConfirmAndGenerateResult {
 }
 
 export function SkillCreator({ client, draftId }: { client?: SkillMarketClient; draftId?: string }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillCreatorDaily client={client ?? getBrowserSkillMarketClient()} draftId={draftId} />;
 }
 

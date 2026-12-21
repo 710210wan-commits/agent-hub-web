@@ -256,7 +256,7 @@ function assertDaily(mode: SkillMarketMode): asserts mode is "daily" {
       recovery: "back",
       retryable: false,
       status: 409,
-      userMessage: "工作场景暂未接入 Skill Market。",
+      userMessage: "旧工作模式已停用，请返回 Skill 广场。",
     });
   }
 }

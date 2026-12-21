@@ -13,7 +13,7 @@ export function skillCardTint(name: string): SkillCardTint {
 export function SkillCardIcon({ name, size = 15 }: { name: string; size?: number }) {
   const tint = skillCardTint(name);
   return (
-    <span className={`skill-card-icon work-card-icon skill-tint-${tint} work-tint-${tint}`}>
+    <span className={`skill-card-icon skill-tint-${tint}`}>
       <BookMarked aria-hidden="true" size={size} />
     </span>
   );

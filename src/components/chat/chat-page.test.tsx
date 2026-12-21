@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 function makeTransport(
-  kind: "mock" | "projects-new" | "xiaozhi",
+  kind: "mock" | "projects-new",
   events: ChatStreamEvent[],
 ): ChatTransport & { createRun: ReturnType<typeof vi.fn> } {
   const createRun = vi.fn(async () => ({ runId: `${kind}-run` }));
@@ -248,22 +248,9 @@ describe("ChatPage", () => {
     }), expect.any(AbortSignal));
   });
 
-  it("shows work capabilities as server-preconfigured and not selectable", () => {
-    navigation.search = "mode=work";
-    renderChat(makeTransport("xiaozhi", []));
-
-    expect(
-      screen.getByText("工作智能体已预配置知识库、Skill 与 MCP"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^知识库/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /^Skill/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /^MCP/ })).toBeDisabled();
-  });
-
   it("shows a missing persisted session without offering a replacement send", async () => {
-    navigation.search = "mode=work";
     const transport = {
-      ...makeTransport("xiaozhi", []),
+      ...makeTransport("projects-new", []),
       sessions: {
         listSessions: vi.fn(async () => []),
         loadSession: vi.fn(async () => {

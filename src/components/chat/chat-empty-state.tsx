@@ -5,10 +5,6 @@ const content = {
     greeting: "今天想聊些什么？",
     prompts: ["帮我整理今天的重点", "解释一个复杂概念", "为周末制定计划"],
   },
-  work: {
-    greeting: "今天要处理什么工作？",
-    prompts: ["总结项目进展", "分析本周风险", "起草一份工作报告"],
-  },
 } as const;
 
 export function ChatEmptyState({

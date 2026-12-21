@@ -1,26 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { isLegacyWork, legacyDestination, withMode } from "./modes";
 
-import { parseMode, withMode } from "./modes";
-
-describe("mode helpers", () => {
-  it.each([
-    ["daily", "daily"],
-    ["1", "daily"],
-    ["2", "work"],
-    ["work", "work"],
-    [null, "daily"],
-    ["unknown", "daily"],
-  ] as const)("parses %s as %s", (value, expected) => {
-    expect(parseMode(value)).toBe(expected);
+describe("native mode links", () => {
+  it.each(["work", "2"])("recognizes %s before normalizing", value => {
+    expect(isLegacyWork(value)).toBe(true);
+    expect(legacyDestination("/settings", new URLSearchParams({mode:value, section:"model"})))
+      .toBe("/settings?mode=1&section=model");
   });
 
-  it("preserves unrelated query parameters", () => {
-    expect(withMode("/chat?panel=open", "work")).toBe(
-      "/chat?panel=open&mode=2",
-    );
-  });
-  it("overwrites only the mode and preserves conversation/query/hash data", () => {
-    expect(withMode("/chat?mode=1&conversation=abc&panel=open#answer", "work")).toBe("/chat?mode=2&conversation=abc&panel=open#answer");
+  it("keeps native conversation query and hash data", () => {
+    expect(withMode("/chat?mode=daily&conversation=abc&panel=open#answer", "daily"))
+      .toBe("/chat?mode=1&conversation=abc&panel=open#answer");
   });
 
+  it("does not treat an old unqualified thread as a native resource", () => {
+    expect(legacyDestination("/chat", new URLSearchParams("thread_id=old")))
+      .toBe("/chat?mode=1&notice=legacy-work");
+  });
 });

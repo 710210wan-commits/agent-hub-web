@@ -18,9 +18,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <AuthProvider>
           <Suspense fallback={null}>
-            <ModeProvider>
-              <AuthBoundary>{children}</AuthBoundary>
-            </ModeProvider>
+            <AuthBoundary>
+              <ModeProvider>{children}</ModeProvider>
+            </AuthBoundary>
           </Suspense>
         </AuthProvider>
       </body>

@@ -45,13 +45,6 @@ function queryResult(input: { operation: string }) {
 describe("Skill publication management", () => {
   beforeEach(() => { mockMode = "daily"; push.mockClear(); });
 
-  it("keeps work mode disconnected from the daily publication backend", async () => {
-    mockMode = "work";
-    const query = vi.fn();
-    render(<ModeProvider><SkillPublicationList client={{ query } as unknown as SkillMarketClient} /></ModeProvider>);
-    expect(screen.getByRole("heading", { name: "工作场景暂未接入" })).toBeInTheDocument();
-    await waitFor(() => expect(query).not.toHaveBeenCalled());
-  });
 
   it("styles the list page actions like the plaza and omits manual refresh", async () => {
     const query = vi.fn().mockResolvedValue([]);

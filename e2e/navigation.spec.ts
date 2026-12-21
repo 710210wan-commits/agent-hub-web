@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const routes = [
-  ["/chat", "今天要处理什么工作？"],
+  ["/chat", "今天想聊些什么？"],
   ["/history", "历史对话"],
   ["/knowledge", "知识库"],
   ["/skills", "Skill"],
@@ -15,10 +15,11 @@ const routes = [
   ["/settings", "设置"],
 ] as const;
 
-test("all shell routes render and preserve work mode", async ({ page }) => {
+test("legacy shell links open native pages without a mode switch", async ({ page }) => {
   for (const [route, visibleText] of routes) {
     await page.goto(`${route}?mode=2`);
     await expect(page.getByText(visibleText, { exact: true }).first()).toBeVisible();
+    await expect(page).toHaveURL(/mode=1/);
     for (const link of await page.getByRole("navigation", { name: "主导航" }).getByRole("link").all()) {
       if ((await link.textContent())?.trim() === "GIS 工作台") {
         await expect(link).toHaveAttribute("href", "http://localhost:5000");
@@ -26,13 +27,12 @@ test("all shell routes render and preserve work mode", async ({ page }) => {
       } else if ((await link.textContent())?.trim() === "助手广场") {
         await expect(link).toHaveAttribute("href", "/assistants");
       } else {
-        await expect(link).toHaveAttribute("href", /mode=2/);
+        await expect(link).toHaveAttribute("href", /mode=1/);
       }
     }
   }
 
-  await page.getByRole("button", { name: "决策" }).click();
-  await expect(page).toHaveURL(/mode=1/);
+  await expect(page.getByRole("button", { name: /^(工作|决策)$/ })).toHaveCount(0);
 });
 
 test("GIS opens the legacy homepage in one new tab", async ({ page, context }) => {
@@ -68,22 +68,20 @@ test("knowledge demo renders and settings remain explicit placeholders", async (
   await expect(page.getByText("API 配置待接入")).toBeVisible();
 });
 
-test("daily chat remains usable when switching to the work agent", async ({ page }) => {
+test("daily chat remains usable without the retired switch", async ({ page }) => {
   await page.goto("/chat?mode=1&scenario=completed&delay=50");
   await page.getByRole("textbox", { name: "消息" }).fill("日常上下文");
   await page.getByRole("button", { name: "发送" }).click();
   await expect(page.getByText("综合现有资料，本周需重点关注三类风险。")).toBeVisible();
 
-  await page.getByRole("button", { name: "工作", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "今天要处理什么工作？" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "消息" })).toBeVisible();
 });
 
 test("legacy mode links normalize to numbers without losing deep-link state", async ({ page }) => {
   await page.goto("/chat?mode=daily&panel=open#answer");
   await expect(page).toHaveURL(/mode=1&panel=open#answer/);
-  await expect(page.getByRole("button", { name: "决策", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /^(工作|决策)$/ })).toHaveCount(0);
   await page.goto("/settings?mode=work&section=model");
-  await expect(page).toHaveURL(/mode=2&section=model/);
-  await expect(page.getByRole("button", { name: "工作", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/mode=1&section=model/);
+  await expect(page.getByRole("button", { name: /^(工作|决策)$/ })).toHaveCount(0);
 });

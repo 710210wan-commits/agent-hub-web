@@ -114,11 +114,12 @@ describe("projects-new transport", () => {
 
     await expect(
       transport.createRun({
+        // @ts-expect-error Deliberately simulate a stale caller.
         mode: "work",
         content: "生成办公报告",
         selection: emptySelection,
       }),
-    ).rejects.toThrow("工作场景 Loop 尚未接入");
+    ).rejects.toThrow("不支持该会话模式");
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
@@ -132,7 +133,7 @@ describe("projects-new transport", () => {
 
     await expect(
       transport.createRun({
-        mode: "work",
+        mode: "daily",
         content: "分析风险",
         selection: {
           ...emptySelection,

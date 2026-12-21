@@ -6,10 +6,8 @@ import { useRef, useState } from "react";
 
 import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
-import { SkillMarketWorkPlaceholder } from "@/features/skills/catalog/skill-catalog-plaza";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -26,8 +24,6 @@ import { toPublicationError, usePublications } from "./use-publications";
 const DAILY_SCOPE = { scopeId: "daily", scopeType: "scenario" as const };
 
 export function SkillPublicationList({ client }: { client?: SkillMarketClient }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillPublicationListDaily client={client ?? getBrowserSkillMarketClient()} />;
 }
 

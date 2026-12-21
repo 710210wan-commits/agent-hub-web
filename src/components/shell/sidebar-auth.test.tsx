@@ -10,7 +10,7 @@ import { Sidebar } from "./sidebar";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/chat",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams("mode=work"),
+  useSearchParams: () => new URLSearchParams("mode=1"),
 }));
 
 const fullUser = {

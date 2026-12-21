@@ -632,8 +632,8 @@ export function createProjectsNewTransport(
       if (hasSelections(input)) {
         throw new Error("当前后端尚未接入所选能力");
       }
-      if (input.mode === "work") {
-        throw new Error("工作场景 Loop 尚未接入");
+      if (input.mode !== "daily") {
+        throw new Error("不支持该会话模式");
       }
 
       const response = await fetchFn(`${apiBaseUrl}/tasks`, {

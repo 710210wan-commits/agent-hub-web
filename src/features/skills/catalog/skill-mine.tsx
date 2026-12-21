@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -21,12 +20,9 @@ import type { SkillDraftSummaryViewModel } from "../contracts/skill-mine-view-mo
 import { EMPTY_SKILL_CATALOG_FILTER } from "./catalog-filter";
 import { catalogDetailHref } from "./catalog-navigation";
 import { SkillCatalogCard } from "./skill-catalog-card";
-import { SkillMarketWorkPlaceholder } from "./skill-catalog-plaza";
 import { useSkillMine } from "./use-skill-mine";
 
 export function SkillMine({ client }: { client?: SkillMarketClient }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillMineDaily client={client ?? getBrowserSkillMarketClient()} />;
 }
 

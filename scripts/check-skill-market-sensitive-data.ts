@@ -4,7 +4,7 @@ import { assertSkillMarketSensitiveDataSafe } from "./skill-market-sensitive-dat
 
 async function main(): Promise<void> {
   const secret = requiredEnv("SKILL_MARKET_GATEWAY_HMAC_SECRET");
-  const xiaozhiApiKey = requiredEnv("XIAOZHI_API_KEY");
+  const legacyKey = process.env.XIAOZHI_API_KEY ?? "";
   await assertSkillMarketSensitiveDataSafe({
     buildRoot: path.resolve(".next"),
     environment: process.env,
@@ -19,9 +19,9 @@ async function main(): Promise<void> {
       process.env.XIAOZHI_API_ORIGIN ?? "",
       process.env.XIAOZHI_WORK_AGENT_SLUG ?? "",
     ],
-    forbiddenEverywhereValues: [secret, xiaozhiApiKey],
+    forbiddenEverywhereValues: [secret, legacyKey],
   });
-  console.log("Skill Market and Work Skill build artifacts contain no configured sensitive values.");
+  console.log("Skill Market build artifacts contain no configured sensitive values.");
 }
 
 function requiredEnv(name: string): string {

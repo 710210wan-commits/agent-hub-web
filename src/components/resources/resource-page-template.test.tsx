@@ -9,7 +9,7 @@ import { ResourcePageTemplate } from "./resource-page-template";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/knowledge",
   useRouter: () => ({ replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams("mode=work"),
+  useSearchParams: () => new URLSearchParams("mode=1"),
 }));
 
 const items = [
@@ -35,7 +35,7 @@ describe("ResourcePageTemplate", () => {
     expect(screen.getByRole("button", { name: "新建知识库（待接入）" })).toBeDisabled();
     expect(screen.getByRole("link", { name: /政策规范库/ })).toHaveAttribute(
       "href",
-      "/knowledge/policy?mode=2",
+      "/knowledge/policy?mode=1",
     );
 
     fireEvent.change(screen.getByRole("searchbox", { name: "搜索知识库" }), {
@@ -53,7 +53,7 @@ describe("ResourcePageTemplate", () => {
 
     expect(screen.getByRole("link", { name: "返回知识库" })).toHaveAttribute(
       "href",
-      "/knowledge?mode=2",
+      "/knowledge?mode=1",
     );
     expect(screen.getByText("详情能力待接入")).toBeInTheDocument();
   });

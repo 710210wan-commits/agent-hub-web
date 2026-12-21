@@ -6,10 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
-import { SkillMarketWorkPlaceholder } from "@/features/skills/catalog/skill-catalog-plaza";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -33,8 +31,6 @@ const REVIEW_CHECKS = ["definition", "validator", "trigger"] as const;
 const DAILY_TARGET = { scopeId: "daily", scopeType: "scenario" as const };
 
 export function SkillReviewDetail({ client, id }: { client?: SkillMarketClient; id: string }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillReviewDetailDaily client={client ?? getBrowserSkillMarketClient()} id={id} />;
 }
 

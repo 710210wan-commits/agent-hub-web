@@ -17,11 +17,12 @@ const SERVER_ONLY_ENV_KEYS = [
   "SKILL_MARKET_PRINCIPAL_MANAGED_SCENARIOS",
   "SKILL_MARKET_PRINCIPAL_PERMISSIONS",
   "SKILL_MARKET_PRINCIPAL_ROLES",
+  // Retired configuration stays forbidden if restored by an old environment.
   "XIAOZHI_API_KEY",
   "XIAOZHI_API_ORIGIN",
   "XIAOZHI_WORK_AGENT_SLUG",
 ] as const;
-const PRIVATE_CLIENT_MARKERS = ["dsi_app_session"] as const;
+const PRIVATE_CLIENT_MARKERS = ["dsi_app_session", "/api/work-agent/", "/api/work-skills/"] as const;
 const TEXT_ARTIFACT_EXTENSIONS = new Set([
   ".css",
   ".html",

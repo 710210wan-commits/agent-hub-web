@@ -14,7 +14,7 @@ const randomUUID = vi.fn();
 vi.mock("next/navigation", () => ({
   usePathname: () => pageState.pathname,
   useRouter: () => ({ push, replace }),
-  useSearchParams: () => new URLSearchParams("mode=work&panel=open"),
+  useSearchParams: () => new URLSearchParams("mode=daily&panel=open"),
 }));
 
 describe("AppShell", () => {
@@ -67,14 +67,14 @@ describe("AppShell", () => {
       } else if (link.textContent?.trim() === "助手广场") {
         expect(link).toHaveAttribute("href", "/assistants");
       } else {
-        expect(link).toHaveAttribute("href", expect.stringContaining("mode=2"));
+        expect(link).toHaveAttribute("href", expect.stringContaining("mode=1"));
       }
       expect(link).toHaveAccessibleName(link.textContent?.trim());
       expect(link).toHaveAttribute("aria-label", link.textContent?.trim());
     }
   });
 
-  it("switches mode while preserving unrelated query parameters", () => {
+  it("normalizes the daily URL while preserving unrelated query parameters", () => {
     render(
       <AuthProvider>
         <ModeProvider>
@@ -83,7 +83,7 @@ describe("AppShell", () => {
       </AuthProvider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "决策" }));
+    expect(screen.queryByRole("button", { name: /^(决策|工作)$/ })).toBeNull();
 
     expect(replace).toHaveBeenCalledWith("/chat?mode=1&panel=open");
   });
@@ -101,16 +101,16 @@ describe("AppShell", () => {
     fireEvent.click(newChat);
     fireEvent.click(newChat);
 
-    expect(push).toHaveBeenNthCalledWith(1, "/chat?mode=2&draft=draft-1");
-    expect(push).toHaveBeenNthCalledWith(2, "/chat?mode=2&draft=draft-2");
+    expect(push).toHaveBeenNthCalledWith(1, "/chat?mode=1&draft=draft-1");
+    expect(push).toHaveBeenNthCalledWith(2, "/chat?mode=1&draft=draft-2");
     expect(push.mock.calls.flat().join(" ")).not.toContain("conversation=");
   });
-  it.each(["/knowledge", "/knowledge/kb-1", "/mcp", "/mcp/server-1", "/assistants", "/assistants/resume-screening"])("hides mode switching on shared resource %s without losing work navigation", pathname => {
+  it.each(["/knowledge", "/knowledge/kb-1", "/mcp", "/mcp/server-1", "/assistants", "/assistants/resume-screening"])("hides mode switching on shared resource %s with native navigation", pathname => {
     pageState.pathname = pathname;
     render(<AuthProvider><ModeProvider><AppShell title="共享资源">资源</AppShell></ModeProvider></AuthProvider>);
     expect(screen.queryByRole("button", { name: "决策" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "工作" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "新对话" })).toHaveAttribute("href", "/chat?mode=2");
+    expect(screen.getByRole("link", { name: "新对话" })).toHaveAttribute("href", "/chat?mode=1");
   });
 
 });

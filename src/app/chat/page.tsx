@@ -7,7 +7,7 @@ import { ChatPage } from "@/components/chat/chat-page";
 import { DailySessionView } from "@/components/chat/daily-session-view";
 import { AppShell } from "@/components/shell/app-shell";
 import { readPublicRuntimeConfig } from "@/config/env";
-import { parseMode } from "@/config/modes";
+import { useAppMode } from "@/providers/mode-provider";
 import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import type { MockRunScenario } from "@/features/chat/fixtures/default-run";
 import { useAuth } from "@/providers/auth-provider";
@@ -15,7 +15,6 @@ import { createChatTransport } from "@/features/chat/transports/create-transport
 import { createDailySessionClient } from "@/features/chat/transports/daily-session-client";
 import { createMockTransport } from "@/features/chat/transports/mock-transport";
 import { createProjectsNewTransport } from "@/features/chat/transports/projects-new-transport";
-import { createXiaozhiTransport } from "@/features/chat/transports/xiaozhi-transport";
 
 const mockScenarios = new Set<MockRunScenario>([
   "completed",
@@ -29,7 +28,7 @@ export default function ChatRoute() {
   const { invalidate } = useAuth();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
-  const mode = parseMode(searchParams.get("mode"));
+  const { mode } = useAppMode();
   const e2eScenariosEnabled =
     process.env.NODE_ENV !== "production" &&
     process.env.NEXT_PUBLIC_E2E_SCENARIOS === "1";
@@ -48,7 +47,6 @@ export default function ChatRoute() {
   // HR assistants retain their canonical workflow. Ordinary daily conversations
   // use the unified transport so Agent Loop streaming and progress stay visible.
   const useAssistantDaily =
-    mode === "daily" &&
     !requestedMockScenario &&
     (assistantId === "resume-screening" || assistantId === RESUME_ANALYSIS_ID);
   const dailyConversation = useAssistantDaily ? requestedConversation : undefined;
@@ -58,7 +56,6 @@ export default function ChatRoute() {
     : `${mode}:draft:${draft ?? "default"}`;
   const transport = useMemo(
     () => {
-      if (mode === "work") return createXiaozhiTransport();
       const config = readPublicRuntimeConfig();
       if (backendOverride === "real") {
         return createProjectsNewTransport({ apiBaseUrl: config.apiBaseUrl, onAuthRequired: invalidate });
@@ -74,7 +71,7 @@ export default function ChatRoute() {
       }
       return createChatTransport(config, invalidate);
     },
-    [backendOverride, invalidate, mode, requestedDelay, requestedMockScenario],
+    [backendOverride, invalidate, requestedDelay, requestedMockScenario],
   );
   const dailySessionClient = useMemo(
     () => (useAssistantDaily ? createDailySessionClient() : undefined),
@@ -83,12 +80,12 @@ export default function ChatRoute() {
   const onSessionResolved = useCallback(
     (sessionId: string) => {
       const next = new URLSearchParams(search);
-      next.set("mode", mode === "work" ? "2" : "1");
+      next.set("mode", "1");
       next.set("conversation", sessionId);
       next.delete("draft");
       router.replace(`/chat?${next.toString()}`);
     },
-    [mode, router, search],
+    [router, search],
   );
   const onDailyConversationResolved = useCallback(
     (conversationId: string) => {
