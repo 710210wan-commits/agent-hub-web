@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {randomBytes} from 'node:crypto';
 function compose(...args:string[]){const s=JSON.parse(readFileSync(join(tmpdir(),'mcp-e2e-state.json'),'utf8'));if(!/^mcp-e2e-[0-9]+$/.test(s.project))throw new Error('Not an owned test project');return execFileSync('docker',['compose','-p',s.project,'-f',s.composeFile,...args],{encoding:'utf8',env:{...process.env,MCP_TEST_ADMIN_TOKEN_FILE:s.adminFile,MCP_TEST_RUNTIME_TOKEN_FILE:s.runtimeFile}});}
 async function login(page:Page,name='alice'){
+ // Rotate the disposable API's single admin through the test runner, never an HTTP endpoint.
+ compose('exec','-T','agent-api','node','/test/identity.mjs',name);
  await page.goto('/mcp?mode=1');await page.getByRole('textbox',{name:'用户名'}).fill(name);await page.getByLabel('密码',{exact:true}).fill('test-only-password');await page.getByRole('button',{name:'登录',exact:true}).click();await expect(page.getByRole('heading',{name:'MCP 服务中心'})).toBeVisible();
 }
 async function send(page:Page,text:string){await page.getByRole('textbox',{name:'消息'}).fill(text);await page.getByRole('button',{name:'发送',exact:true}).click();}
