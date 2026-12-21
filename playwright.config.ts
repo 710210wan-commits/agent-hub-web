@@ -8,6 +8,7 @@ export default defineConfig({
     "daily-session-j1.spec.ts",
     "daily-capabilities.spec.ts",
     "daily-sse-real.spec.ts",
+    "dsi-independent-auth.spec.ts",
     "hr-resume-screening.spec.ts",
   ],
   fullyParallel: false,

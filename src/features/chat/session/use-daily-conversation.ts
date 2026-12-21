@@ -144,7 +144,10 @@ export function useDailyConversation({
   const applyEvent = useCallback(
     (event: ConversationPublicEvent) => {
       const before = stateRef.current.activeOutput;
-      if (event.type !== "output.delta") batchedDeltas.flush();
+      // A replacement installs a fresh draft and discards pending deltas after validation.
+      if (event.type !== "output.delta" && !(event.type === "output.started" && event.payload.mode === "replace")) {
+        batchedDeltas.flush();
+      }
       const next = commit({ type: "event.apply", event });
       const output = next.activeOutput;
 
@@ -326,11 +329,6 @@ export function useDailyConversation({
           commit({ type: "recovery.stale" });
           return;
         }
-        if (isDisconnected(error)) {
-          batchedDeltas.flush();
-          commit({ type: "stream.disconnected" });
-          return;
-        }
         batchedDeltas.flush();
         commit({ type: "stream.disconnected" });
       }
@@ -392,6 +390,10 @@ export function useDailyConversation({
             commit({ type: "recovery.stale" });
             return;
           }
+          if (stateRef.current.conversation) {
+            commit({ type: "recovery.stale" });
+            return;
+          }
           commit({ type: "notice.set", notice: safeMessage(error, "会话加载失败") });
           return;
         }
@@ -409,6 +411,15 @@ export function useDailyConversation({
     },
     [initialize],
   );
+
+  // URL catch-up deliberately skips initialization. Unmount still owns the
+  // current controllers, even if the first submission advanced the epoch.
+  useEffect(() => () => {
+    epochRef.current += 1;
+    workflowControllerRef.current?.abort();
+    mutationControllerRef.current?.abort();
+    pageControllerRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (
@@ -446,12 +457,6 @@ export function useDailyConversation({
         startInitialization(conversationId, identityGeneration, epoch);
       }
     });
-    return () => {
-      if (epochRef.current !== epoch) return;
-      workflowControllerRef.current?.abort();
-      mutationControllerRef.current?.abort();
-      pageControllerRef.current?.abort();
-    };
   }, [
     client,
     conversationId,
@@ -610,6 +615,7 @@ export function useDailyConversation({
     const controller = new AbortController();
     workflowControllerRef.current = controller;
     if (
+      stateRef.current.status === "stale" ||
       stateRef.current.key !== identityKey(generation, id) ||
       !stateRef.current.conversation
     ) {

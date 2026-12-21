@@ -130,16 +130,6 @@ describe("SkillCreator", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "分析需求" })).toBeEnabled());
   });
 
-  it("does not create a client request in work mode", async () => {
-    mockMode = "work";
-    const client = { mutate: vi.fn(), query: vi.fn() } as unknown as SkillMarketClient;
-    render(<ModeProvider><SkillCreator client={client} /></ModeProvider>);
-    expect(screen.getByRole("heading", { name: "工作场景暂未接入" })).toBeInTheDocument();
-    await waitFor(() => {
-      expect(client.query).not.toHaveBeenCalled();
-      expect(client.mutate).not.toHaveBeenCalled();
-    });
-  });
 
   it("groups the internal workflow into four user-facing stages", () => {
     const client = { mutate: vi.fn(), query: vi.fn() } as unknown as SkillMarketClient;

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import {
   continueBatch,
@@ -144,19 +144,13 @@ function resetState() {
 }
 
 async function handleAuth(request, response, url) {
-  if (request.method === "GET" && url.pathname === "/auth/xiaozhi-status") {
+  if (request.method === "GET" && url.pathname === "/auth/me") {
     const session = currentSession(request);
     if (!session) {
       sendJson(response, 401, { error: "DSI session required" });
       return;
     }
-    if (session.kind === "demo") {
-      sendJson(response, 200, { enabled: false, xiaozhiUrl: "" });
-      return;
-    }
     sendJson(response, 200, {
-      enabled: true,
-      xiaozhiUrl: "http://xiaozhi.fixture",
       user: users[session.userKey],
     });
     return;
@@ -164,18 +158,16 @@ async function handleAuth(request, response, url) {
 
   if (request.method === "POST" && url.pathname === "/auth/login") {
     const body = await readJson(request);
-    const demo = body?.mode === "sms";
+    if (!body?.username || !body.password || body.mode) return sendJson(response, 400, { error: "invalid credentials" });
     const userKey = body?.username === "bob" ? "bob" : "alice";
     const sid = randomUUID();
-    state.sessions.set(sid, demo ? { kind: "demo" } : { kind: "full", userKey });
+    state.sessions.set(sid, { kind: "full", userKey });
     sendJson(
       response,
       200,
       {
         success: true,
-        user: demo
-          ? { id: "demo", displayName: "演示模式" }
-          : users[userKey],
+        user: users[userKey],
       },
       { "Set-Cookie": `${cookieName}=${sid}; Path=/; HttpOnly; SameSite=Lax` },
     );
@@ -201,6 +193,8 @@ function handleKnowledge(response, userKey) {
   if (state.kbStatus) {
     const status = state.kbStatus;
     if (status === 401) {
+      state.kbStatus = null;
+      state.sessions.clear();
       sendJson(response, 401, { error: "DSI session required" });
     } else {
       sendJson(response, 403, {
@@ -225,6 +219,17 @@ function handleKnowledge(response, userKey) {
 
 async function handleConversation(request, response, url, userKey) {
   const conversations = state.conversations.get(userKey);
+
+  // Native Daily creates the initial turn through /tasks. Keep ownership and
+  // pending turns in the same per-user store used by history and snapshots.
+  if (request.method === "POST" && url.pathname === "/tasks") {
+    const body = await readJson(request);
+    const id = body.conversationId || randomUUID();
+    if (!body.conversationId) conversations.set(id, createConversationRecord(id, body.query));
+    const item = conversations.get(id);
+    if (!item) return sendError(response, 404, "NOT_FOUND");
+    return submitTurn(item, { clientRequestId: body.clientRequestId, input: { text: body.query } }, response);
+  }
 
   if (request.method === "GET" && url.pathname === "/conversations") {
     sendJson(response, 200, {
@@ -392,6 +397,8 @@ async function submitTurn(item, body, response) {
     return;
   }
   if (item.hr && (body?.input?.screening || body?.input?.text === "确认筛选标准并开始筛选")) {
+    advance(item, "started");
+    appendEvent(item, "agent.progress", { phase: "request_understanding", turn: 1 }, { turnId, taskId });
     startBatch(item, body.input.screening?.scope);
     appendEvent(item, "tool.progress", hrProgress(item, item.hr.activeBatch ? "partial" : "completed"), {
       turnId,
@@ -400,7 +407,7 @@ async function submitTurn(item, body, response) {
     advance(item, "complete", "筛选批次已启动，请查看结果");
   } else if (item.hr && body?.input?.text === "汇总全部 18 人") {
     const { counts } = summarize(item);
-    advance(item, "complete", `共筛选 ${counts.total} 人，推荐 ${counts.recommended} 人。`);
+    advance(item, "complete", `共筛选 ${counts.total} 人，推荐 ${counts.recommended} 人。`, { replaceDraft: true });
   } else if (item.hr && body?.input?.text === "继续未完成的简历筛选批次") {
     continueBatch(item);
     appendEvent(item, "tool.progress", hrProgress(item, "running"), {
@@ -454,7 +461,7 @@ async function handleControl(body, response) {
   }
   if (body?.action === "next-kb-status" && [401, 403].includes(body.status)) {
     state.kbStatus = body.status;
-    if (body.status === 401) state.sessions.clear();
+
     sendJson(response, 200, { ok: true });
     return;
   }
@@ -498,7 +505,7 @@ function hrProgress(item, phase) {
   };
 }
 
-function advance(item, phase, answer) {
+function advance(item, phase, answer, { replaceDraft = false } = {}) {
   const turn = item.activeTurn;
   if (!turn || isTerminal(turn.status)) return;
   if (phase === "started") {
@@ -531,6 +538,25 @@ function advance(item, phase, answer) {
     if (item.hr) {
       const batch = item.hr.activeBatch ?? item.hr.latestCompletedBatch;
       if (batch) assistant.artifactRefs = [{ kind: "screening_result", batchId: batch.batchId }];
+    }
+    if (replaceDraft) {
+      const identity = { turnId: turn.turnId, taskId: turn.taskId };
+      const output = { ...identity, messageId: assistant.messageId };
+      appendEvent(item, "output.started", { mode: "append" }, output);
+      appendEvent(item, "output.delta", { outputSeq: "1", delta: "待校验的旧草稿" }, output);
+      appendEvent(item, "task.reflexion", {
+        phase: "retry", attemptIndex: 1, nextAttemptIndex: 2, evaluationStatus: "failure",
+      }, identity);
+      appendEvent(item, "agent.progress", { phase: "answer_revision", turn: 1 }, identity);
+      appendEvent(item, "output.started", { mode: "replace" }, output);
+      appendEvent(item, "output.delta", { outputSeq: "1", delta: answer }, output);
+      appendEvent(item, "task.reflexion", {
+        phase: "rechecked", attemptIndex: 2, evaluationStatus: "success",
+      }, identity);
+      appendEvent(item, "output.completed", {
+        outputSeq: "1", charCount: Array.from(answer).length,
+        contentSha256: createHash("sha256").update(answer).digest("hex"),
+      }, output);
     }
     item.messages.push(assistant);
     appendEvent(item, "message.created", { message: assistant }, {

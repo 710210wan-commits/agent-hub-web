@@ -14,7 +14,7 @@ function createAuthClient(
   return {
     getAuthStatus,
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn(),
   };
 }
@@ -40,7 +40,7 @@ function Probe() {
 describe("useDailySessionAuthBridge", () => {
   it("exposes the global identity and invalidates an authenticated 401", async () => {
     const client = createAuthClient(
-      vi.fn().mockResolvedValue({ enabled: true, user: fullUser }),
+      vi.fn().mockResolvedValue({ user: fullUser }),
     );
     render(
       <AuthProvider client={client}>
@@ -62,31 +62,31 @@ describe("useDailySessionAuthBridge", () => {
     );
   });
 
-  it("blocks canonical Daily requests in demo mode and ignores a demo 401", async () => {
+  it("blocks canonical Daily requests in anonymous mode and ignores a anonymous 401", async () => {
     render(
       <AuthProvider
-        client={createAuthClient(vi.fn().mockResolvedValue({ enabled: false }))}
+        client={createAuthClient(vi.fn().mockRejectedValue({code:"AUTH_REQUIRED"}))}
       >
         <Probe />
       </AuthProvider>,
     );
 
     await waitFor(() =>
-      expect(screen.getByTestId("status")).toHaveTextContent("demo"),
+      expect(screen.getByTestId("status")).toHaveTextContent("anonymous"),
     );
     expect(screen.getByTestId("enabled")).toHaveTextContent("false");
 
     fireEvent.click(screen.getByRole("button", { name: "unauthorized" }));
 
-    expect(screen.getByTestId("status")).toHaveTextContent("demo");
+    expect(screen.getByTestId("status")).toHaveTextContent("anonymous");
   });
 
   it("changes generation when the verified global user changes", async () => {
     const getAuthStatus = vi
       .fn<GlobalAuthClient["getAuthStatus"]>()
-      .mockResolvedValueOnce({ enabled: true, user: fullUser })
+      .mockResolvedValueOnce({ user: fullUser })
       .mockResolvedValueOnce({
-        enabled: true,
+
         user: { id: "u-2", displayName: "李四" },
       });
     render(

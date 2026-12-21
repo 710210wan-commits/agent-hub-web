@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { useAuth } from "@/providers/auth-provider";
 
@@ -11,10 +11,10 @@ import { LoginPage } from "./login-page";
  * - checking      → 加载提示（避免业务页闪现）
  * - error         → 登录服务不可达 + 重试
  * - anonymous     → 只渲染统一登录页（不渲染 AppShell/导航/业务路由）
- * - demo / authenticated → 放行业务内容
+ * - authenticated → 放行业务内容
  */
 export function AuthBoundary({ children }: { children: ReactNode }) {
-  const { status, errorMessage, retry } = useAuth();
+  const { status, errorMessage, retry, identityGeneration } = useAuth();
 
   if (status === "checking") {
     return (
@@ -45,5 +45,5 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
     return <LoginPage />;
   }
 
-  return <>{children}</>;
+  return <Fragment key={identityGeneration}>{children}</Fragment>;
 }

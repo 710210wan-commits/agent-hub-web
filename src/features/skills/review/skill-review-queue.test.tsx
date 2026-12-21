@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ModeProvider } from "@/providers/mode-provider";
@@ -45,11 +45,4 @@ describe("SkillReviewQueue", () => {
     expect(screen.queryByRole("button", { name: "刷新" })).not.toBeInTheDocument();
   });
 
-  it("does not query the review queue in work mode", async () => {
-    mockMode = "work";
-    const query = vi.fn();
-    render(<ModeProvider><SkillReviewQueue client={{ query } as unknown as SkillMarketClient} /></ModeProvider>);
-    expect(screen.getByRole("heading", { name: "工作场景暂未接入" })).toBeInTheDocument();
-    await waitFor(() => expect(query).not.toHaveBeenCalled());
-  });
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installGlobalAuthFixture } from "./fixtures/global-auth";
 
-test("shared KB/MCP lists stay identical across conversation modes and preserve navigation context", async ({ page }) => {
+test("shared KB/MCP lists normalize old modes and link to native chat", async ({ page }) => {
   await installGlobalAuthFixture(page);
   const resources: string[] = [];
   await page.route("**/agent-api/api/kb/databases", async route => {
@@ -22,14 +22,15 @@ test("shared KB/MCP lists stay identical across conversation modes and preserve 
         await expect(page.getByRole("heading", { name: "分类 1 共享服务", exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "分类 2 共享服务", exact: true })).toBeVisible();
       }
-      await expect(page.getByRole("link", { name: "新对话", exact: true })).toHaveAttribute("href", `/chat?mode=${mode}`);
+      await expect(page).toHaveURL(`/${resource}?mode=1`);
+      await expect(page.getByRole("link", { name: "新对话", exact: true })).toHaveAttribute("href", "/chat?mode=1");
     }
   }
   expect(new Set(resources)).toEqual(new Set(["/agent-api/api/kb/databases", "/agent-api/api/mcp/v1/servers"]));
 });
 
 test("anonymous login starts empty and cannot submit without credentials", async ({ page }) => {
-  await page.route("**/agent-api/auth/xiaozhi-status", route => route.fulfill({ status: 401, json: { error: "Authentication required" } }));
+  await page.route("**/agent-api/auth/me", route => route.fulfill({ status: 401, json: { error: "Authentication required" } }));
   let attempts = 0;
   await page.route("**/agent-api/auth/login", async route => { attempts++; await route.fulfill({ status: 401, json: { error: "Authentication required" } }); });
   await page.goto("/chat?mode=1");

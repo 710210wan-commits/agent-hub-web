@@ -5,8 +5,6 @@ import { useRef, useState } from "react";
 
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { SkillMarketWorkPlaceholder } from "@/features/skills/catalog/skill-catalog-plaza";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -17,8 +15,6 @@ import { buildDirectoryFiles, fileToBase64, validateZipFile } from "./draft-file
 type Selection = { kind: "directory"; files: File[] } | { kind: "zip"; file: File };
 
 export function SkillDraftCreate({ client }: { client?: SkillMarketClient }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillDraftCreateDaily client={client ?? getBrowserSkillMarketClient()} />;
 }
 

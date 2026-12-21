@@ -13,7 +13,7 @@ describe("Skill Market frontend independence", () => {
   it.each([
     "src/features/skills/work/contracts.ts",
     "src\\features\\skills\\work\\contracts.test.ts",
-  ])("accepts approved Xiaozhi paths in the frozen Work contract: %s", (path) => {
+  ])("rejects legacy paths even inside the retired contract: %s", (path) => {
     expect(findSkillMarketIndependenceViolations([{
       path,
       source: [
@@ -21,7 +21,7 @@ describe("Skill Market frontend independence", () => {
         'uploadPrepare: "/api/skills/import/prepare"',
         'return `/api/skills/install-drafts/${safeId}`',
       ].join("\n"),
-    }])).toEqual([]);
+    }])).toEqual([{ path, rule: "legacy /api/skills dependency" }]);
   });
 
   it("still rejects the legacy root path inside the Work contract", () => {
@@ -32,6 +32,8 @@ describe("Skill Market frontend independence", () => {
   });
 
   it.each([
+    ["fetch('/api/work-skills/skills')", "retired Work proxy dependency"],
+    ["fetch('/api/work-agent/chat/threads')", "retired Work proxy dependency"],
     ["fetch('/api/skills')", "legacy /api/skills dependency"],
     ["loadProjectSkillCatalog()", "legacy filesystem catalog dependency"],
     ["import 'DSI-agent-loop/api/src/db/schema'", "backend or legacy repository source dependency"],

@@ -1,0 +1,46 @@
+name: Daily session
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/daily-session.yml"
+      - "src/**"
+      - "e2e/daily-*.spec.ts"
+      - "e2e/fixtures/canonical-conversation-backend.mjs"
+      - "playwright.daily-session.config.ts"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "next.config.*"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  daily-session:
+    name: Daily capabilities and conversation continuity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run verify:conversation-schema
+      - run: pnpm run check:conversation-client
+      - run: >-
+          pnpm test --
+          src/app/chat/chat-route.test.tsx
+          src/components/chat/daily-session-view.test.tsx
+          src/features/chat/capabilities
+          src/features/chat/session
+          src/features/chat/transports/conversation-sse.test.ts
+      - run: pnpm exec playwright install --with-deps chrome
+      - run: pnpm run test:e2e:daily-session

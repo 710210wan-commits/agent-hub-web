@@ -4,6 +4,7 @@ import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
+import { installGlobalAuthFixture } from "../e2e/fixtures/global-auth";
 
 interface ManagedProcess {
   child: ChildProcess;
@@ -35,7 +36,7 @@ async function main(): Promise<void> {
     await Promise.all([
       waitFor(`${backendOrigin}/health`, "backend"),
       waitFor(`${legacyOrigin}/`, "legacy frontend"),
-      waitFor(`${frontendOrigin}/skills?mode=work`, "new frontend"),
+      waitFor(`${frontendOrigin}/skills?mode=1`, "new frontend"),
     ]);
 
     const initialLegacyCatalog = await catalog(`${legacyOrigin}/api/skill-market/catalog`);
@@ -205,6 +206,7 @@ async function verifyFrontendNetworkBoundaries(): Promise<{
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const page = await browser.newPage();
+    await installGlobalAuthFixture(page);
     const requests: string[] = [];
     page.on("request", (request) => requests.push(request.url()));
     await page.goto(`${frontendOrigin}/skills?mode=daily`, { waitUntil: "networkidle" });
@@ -214,7 +216,8 @@ async function verifyFrontendNetworkBoundaries(): Promise<{
 
     const workRequests: string[] = [];
     page.on("request", (request) => workRequests.push(request.url()));
-    await page.goto(`${frontendOrigin}/skills?mode=work`, { waitUntil: "networkidle" });
+    await page.goto(`${frontendOrigin}/skills/retired?mode=work`, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { name: /未迁移/ }).waitFor();
     assert.equal(workRequests.some((url) => new URL(url).pathname.startsWith("/api/skill-market/")), false, "work mode sent a Skill Market request");
     const legacyPage = await browser.newPage();
     const legacyRoutes = [

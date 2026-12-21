@@ -137,13 +137,23 @@ test("受保护页面 401 回到全局登录，旧用户数据跨页面消失", 
   await expect(page.getByText("Alice 历史会话")).toHaveCount(0);
 });
 
-test("KB 403 只显示 Origin 错误，不退出全局身份", async ({ page, request }) => {
+test("KB 401 with a valid DSI session stays local", async ({ page }) => {
+  await loginFrom(page, "alice", "/history?mode=1");
+  await page.route("**/agent-api/api/kb/databases", route => route.fulfill({ status:401, json:{error:"authentication required"} }));
+  await page.goto("/knowledge");
+  await expect(page.getByText("知识库暂不可用")).toBeVisible();
+  await expect(page.getByRole("button", {name:"退出登录"})).toBeVisible();
+  await page.goto("/history?mode=1");
+  await expect(page.getByRole("list", { name: "决策历史会话" }).getByText("Alice 历史会话")).toBeVisible();
+});
+
+test("KB 403 只显示权限错误，不退出全局身份", async ({ page, request }) => {
   await loginFrom(page, "alice", "/knowledge");
   await expect(page.getByText("Alice 私有知识库")).toBeVisible();
   await control(request, { action: "next-kb-status", status: 403 });
   await page.reload();
   await expect(
-    page.getByText("请求来源校验失败，请联系管理员检查部署配置"),
+    page.getByText("无权访问该知识库"),
   ).toBeVisible();
   await page.goto("/history?mode=1");
   await expect(page.getByRole("list", { name: "决策历史会话" }).getByText("Alice 历史会话")).toBeVisible();
@@ -162,22 +172,17 @@ test("退出 A 后登录 B，A 会话、pending 与 KB 数据均不可见", asyn
   await expect(page.getByText("Alice 历史会话")).toHaveCount(0);
   await page.goto(`/chat?mode=1&conversation=${aliceConversation}`);
   await expect(
-    page.getByText("会话不存在、已删除或不属于当前用户"),
+    page.getByText(/会话不存在.*已删除/),
   ).toBeVisible();
   await page.goto("/knowledge");
   await expect(page.getByText("Bob 私有知识库")).toBeVisible();
   await expect(page.getByText("Alice 私有知识库")).toHaveCount(0);
 });
 
-test("demo 可访问壳页，但 Daily/KB 仅提示且不发受保护请求", async ({ page, request }) => {
+test("anonymous visitors stay at the login gate", async ({ page, request }) => {
   await page.goto("/chat?mode=1");
-  await page.getByRole("button", { name: "暂不登录，不使用知识库" }).click();
-  await expect(
-    page.getByRole("heading", { name: "完整登录后使用决策会话" }),
-  ).toBeVisible();
-  await page.goto("/knowledge");
-  await expect(page.getByRole("heading", { name: "登录后使用知识库" })).toBeVisible();
-
+  await expect(page.getByRole("heading", { name: "登录" })).toBeVisible();
+  await expect(page.getByText(/暂不登录|演示模式/)).toHaveCount(0);
   const state = await fixtureState(request);
   expect(state.calls.filter((call) => call.protected).length).toBe(0);
 });
@@ -244,5 +249,5 @@ test("原生历史删除需确认，成功后刷新和旧链接均不可见", as
   await page.reload();
   await expect(page.getByText("Alice 历史会话")).toHaveCount(0);
   await page.goto(`/chat?mode=1&conversation=${id}`);
-  await expect(page.getByText("会话不存在、已删除或不属于当前用户")).toBeVisible();
+  await expect(page.getByText(/会话不存在.*已删除/)).toBeVisible();
 });

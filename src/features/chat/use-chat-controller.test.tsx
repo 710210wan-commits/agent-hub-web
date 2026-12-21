@@ -40,7 +40,7 @@ describe("useChatController run lifecycle", () => {
       })
       .mockResolvedValueOnce(loaded);
     const transport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       sessions: {
         listSessions: vi.fn(async () => []),
@@ -52,18 +52,18 @@ describe("useChatController run lifecycle", () => {
     };
     const { result, rerender } = renderHook(
       ({ routeKey }) =>
-        useChatController(transport, "work", {
+        useChatController(transport, "daily", {
           initialSessionId: "thread-strict",
           routeKey,
         }),
       {
         initialProps: {
-          routeKey: "work:conversation:thread-strict:initial",
+          routeKey: "daily:conversation:thread-strict:initial",
         },
       },
     );
 
-    rerender({ routeKey: "work:conversation:thread-strict:rechecked" });
+    rerender({ routeKey: "daily:conversation:thread-strict:rechecked" });
     await waitFor(() => expect(loadSession).toHaveBeenCalledTimes(2));
     expect(firstSignal?.aborted).toBe(true);
     await waitFor(() => expect(result.current.state.sessionStatus).toBe("ready"));
@@ -88,7 +88,7 @@ describe("useChatController run lifecycle", () => {
       sessionId: "thread-history",
     }));
     const transport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       sessions: {
         listSessions: vi.fn(async () => []),
@@ -101,7 +101,7 @@ describe("useChatController run lifecycle", () => {
       abortRun: vi.fn(async () => undefined),
     };
     const { result } = renderHook(() =>
-      useChatController(transport, "work", {
+      useChatController(transport, "daily", {
         initialSessionId: "thread-history",
       }),
     );
@@ -146,7 +146,7 @@ describe("useChatController run lifecycle", () => {
       .mockResolvedValueOnce({ runId: "run-1", sessionId: "thread-new" })
       .mockResolvedValueOnce({ runId: "run-2", sessionId: "thread-new" });
     const transport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       createRun,
       streamRun: async function* () {
@@ -155,7 +155,7 @@ describe("useChatController run lifecycle", () => {
       abortRun: vi.fn(async () => undefined),
     };
     const { result } = renderHook(() =>
-      useChatController(transport, "work", { onSessionResolved }),
+      useChatController(transport, "daily", { onSessionResolved }),
     );
 
     act(() => expect(result.current.submit("第一问")).toBe(true));
@@ -176,7 +176,7 @@ describe("useChatController run lifecycle", () => {
     let streamSignal: AbortSignal | undefined;
     const loadSession = vi.fn();
     const transport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       sessions: {
         listSessions: vi.fn(async () => []),
@@ -195,14 +195,14 @@ describe("useChatController run lifecycle", () => {
     };
     const { result, rerender } = renderHook(
       ({ initialSessionId, routeKey }) =>
-        useChatController(transport, "work", {
+        useChatController(transport, "daily", {
           initialSessionId,
           routeKey,
         }),
       {
         initialProps: {
           initialSessionId: undefined as string | undefined,
-          routeKey: "work:draft:nonce-live",
+          routeKey: "daily:draft:nonce-live",
         },
       },
     );
@@ -211,7 +211,7 @@ describe("useChatController run lifecycle", () => {
     await waitFor(() => expect(result.current.state.run.runId).toBe("run-live"));
     rerender({
       initialSessionId: "thread-live",
-      routeKey: "work:conversation:thread-live",
+      routeKey: "daily:conversation:thread-live",
     });
 
     expect(streamSignal?.aborted).toBe(false);
@@ -228,7 +228,7 @@ describe("useChatController run lifecycle", () => {
   it("marks a missing session and never creates a replacement thread", async () => {
     const createRun = vi.fn();
     const transport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       sessions: {
         listSessions: vi.fn(async () => []),
@@ -241,7 +241,7 @@ describe("useChatController run lifecycle", () => {
       abortRun: vi.fn(async () => undefined),
     };
     const { result } = renderHook(() =>
-      useChatController(transport, "work", { initialSessionId: "missing" }),
+      useChatController(transport, "daily", { initialSessionId: "missing" }),
     );
 
     await waitFor(() => expect(result.current.state.sessionStatus).toBe("not-found"));
@@ -262,7 +262,7 @@ describe("useChatController run lifecycle", () => {
     }>();
     let oldSignal: AbortSignal | undefined;
     const oldTransport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       sessions: {
         listSessions: vi.fn(async () => []),
@@ -288,7 +288,7 @@ describe("useChatController run lifecycle", () => {
       {
         initialProps: {
           transport: oldTransport,
-          mode: "work" as AppMode,
+          mode: "daily" as AppMode,
           sessionId: "old-thread" as string | undefined,
         },
       },
@@ -319,7 +319,7 @@ describe("useChatController run lifecycle", () => {
     const oldStream = deferred<void>();
     let oldSignal: AbortSignal | undefined;
     const oldTransport: ChatTransport = {
-      kind: "xiaozhi",
+      kind: "projects-new",
       capabilities: { selections: false, answerDeltas: true, resume: false },
       createRun: vi.fn(async () => ({ runId: "old-run", sessionId: "old-thread" })),
       streamRun: async function* (_runId, signal) {
@@ -343,7 +343,7 @@ describe("useChatController run lifecycle", () => {
       {
         initialProps: {
           transport: oldTransport,
-          mode: "work" as AppMode,
+          mode: "daily" as AppMode,
         },
       },
     );

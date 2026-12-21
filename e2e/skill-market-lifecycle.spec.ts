@@ -58,7 +58,7 @@ test("runs Creator from Requirement through Smoke and saves a Draft", async ({ p
   await page.getByRole("button", { name: "分析需求" }).click();
   await expect(page.getByText("需求边界已提取。")).toBeVisible();
   await page.getByRole("button", { name: "确认 Spec 并推荐工具" }).click();
-  await expect(page.getByText(/Reads the lifecycle input/)).toBeVisible();
+  await expect(page.getByText(/^Read：Reads the lifecycle input/)).toBeVisible();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "确认工具并生成 Bundle" }).click();
   await expect(page.getByText("2 个文件，0 条 diagnostics。")).toBeVisible();
@@ -134,13 +134,13 @@ test("recovers from publish success with installation failure without republishi
   expect(fixture.calls.filter((call) => call.path.endsWith("/installations"))).toHaveLength(1);
 });
 
-test("does not leak daily Creator description or requests into work mode", async ({ page }) => {
+test("blocks retired Creator links before loading native data", async ({ page }) => {
   const fixture = await installSkillMarketFixture(page);
   const secretDescription = "Sensitive daily-only requirement description.";
   await page.goto("/skills/creator?mode=1");
   await page.getByLabel("需求描述").fill(secretDescription);
   await page.goto("/skills/creator?mode=2");
-  await expect(page.getByRole("heading", { name: "工作场景暂未接入" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /旧工作模式的 Skill 未迁移/ })).toBeVisible();
   await expect(page.getByText(secretDescription)).toHaveCount(0);
   const stored = await page.evaluate(() => sessionStorage.getItem("skill-creator-safe-progress"));
   expect(stored).not.toContain(secretDescription);

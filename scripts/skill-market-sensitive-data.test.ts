@@ -68,6 +68,7 @@ describe("assertSkillMarketSensitiveDataSafe", () => {
     ["client artifact", "static/chunks/app.js", origin],
     ["source map", "server/app.js.map", secret],
     ["client env key", "static/chunks/app.js", "SKILL_MARKET_GATEWAY_HMAC_SECRET"],
+    ["retired proxy", "static/chunks/app.js", "/api/work-agent/chat/threads"],
     ["Xiaozhi client env key", "static/chunks/app.js", "XIAOZHI_API_KEY"],
     ["DSI session cookie marker", "static/chunks/app.js", "dsi_app_session"],
   ])("rejects a leak in a %s", async (_label, relativePath, leakedValue) => {

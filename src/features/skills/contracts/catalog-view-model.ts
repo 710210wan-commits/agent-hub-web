@@ -65,7 +65,7 @@ function toCatalogItemViewModel(dto: CatalogItemDto): CatalogItemViewModel {
     : null;
   const scenarios = dto.loadedByScenarios.map(scenario => ({
     ...scenario,
-    name: scenario.id === "daily" ? copy.mode.daily : scenario.id === "work" ? copy.mode.work : scenario.name,
+    name: scenario.id === "daily" ? copy.mode.daily : scenario.name,
   }));
   return {
     id: dto.id,

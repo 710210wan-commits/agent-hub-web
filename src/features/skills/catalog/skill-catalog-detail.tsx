@@ -4,44 +4,21 @@ import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { useAppMode } from "@/providers/mode-provider";
-import { useAuth } from "@/providers/auth-provider";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
-import type { WorkSkillsApi } from "../work/work-api";
-import { SkillEditor } from "../work/skill-editor";
 import { catalogPlazaHref, parseSkillCatalogFilter } from "./catalog-navigation";
 import { useSkillCatalog } from "./use-skill-catalog";
 
 export function SkillCatalogDetail({
   client,
   id,
-  workApi,
 }: {
   client?: SkillMarketClient;
   id: string;
-  workApi?: WorkSkillsApi;
 }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillCatalogDetailWork id={id} workApi={workApi} />;
   return <SkillCatalogDetailDaily client={client ?? getBrowserSkillMarketClient()} id={id} />;
-}
-
-function SkillCatalogDetailWork({ id, workApi }: { id: string; workApi?: WorkSkillsApi }) {
-  const { identityGeneration } = useAuth();
-  const router = useRouter();
-  const backToMarket = () => router.push("/skills?mode=2");
-  return (
-    <SkillEditor
-      key={identityGeneration}
-      api={workApi}
-      slug={id}
-      onBack={backToMarket}
-      onDeleted={backToMarket}
-    />
-  );
 }
 
 function SkillCatalogDetailDaily({ client, id }: { client: SkillMarketClient; id: string }) {

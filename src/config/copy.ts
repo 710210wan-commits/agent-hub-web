@@ -3,7 +3,6 @@ export const copy = {
   productTagline: "AGENT HUB",
   mode: {
     daily: "决策",
-    work: "工作",
   },
   user: {
     name: "演示用户",

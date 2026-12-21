@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 
 import { installGlobalAuthFixture } from "./fixtures/global-auth";
-import { installWorkSkillsFixture } from "./fixtures/work-skills-api";
 
 const catalogResponse = {
   generatedAt: "2026-11-07T00:00:00.000Z",
@@ -75,16 +74,13 @@ test("daily Skill plaza loads the catalog and filters it without another request
   await expect(dialog.getByText("查询日常目标")).toBeVisible();
 });
 
-test("work Skill page never requests the daily catalog", async ({ page }) => {
-  await installWorkSkillsFixture(page);
-  let catalogRequests = 0;
-  page.on("request", (request) => {
-    if (request.url().includes("/api/skill-market/")) catalogRequests += 1;
+test("legacy Skill home opens the native catalog", async ({ page }) => {
+  await installGlobalAuthFixture(page);
+  await page.route("**/api/skill-market/catalog**", async route => {
+    expect(new URL(route.request().url()).searchParams.get("mode")).toBe("daily");
+    await route.fulfill({ json: catalogResponse });
   });
-
   await page.goto("/skills?mode=2");
-  await expect(page.getByRole("searchbox", { name: "搜索技能" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "查看 MySQL Reporter 预览" })).toBeVisible();
-  await page.waitForTimeout(100);
-  expect(catalogRequests).toBe(0);
+  await expect(page).toHaveURL(/skills\?mode=1$/);
+  await expect(page.getByRole("heading", { name: "Alpha Query" })).toBeVisible();
 });

@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  createDailySessionClient,
   DailySessionClientError,
   type DailySessionClient,
 } from "@/features/chat/transports/daily-session-client";
@@ -200,6 +201,26 @@ describe("useDailyConversation", () => {
       expect.objectContaining({ id: assistantMessageId, content: "第一批第二批", streaming: true }),
     ]));
     unmount();
+  });
+
+  it("retains the accepted stream on route catch-up and aborts it on unmount", async () => {
+    const client = makeClient({
+      createConversation: vi.fn(async () => ({ conversation: metadata(), reused: false })),
+      submitTurn: vi.fn(async () => accepted()),
+    });
+    const { result, rerender, unmount } = renderHook(
+      ({ id }: { id?: string }) => useDailyConversation({
+        client, conversationId: id, identityGeneration: 1, idFactory: () => turnKey,
+      }),
+      { initialProps: { id: undefined as string | undefined } },
+    );
+    await act(async () => void (await result.current.submit("首轮问题")));
+    await waitFor(() => expect(client.streamEvents).toHaveBeenCalledOnce());
+    const signal = vi.mocked(client.streamEvents).mock.calls[0][2];
+    rerender({ id: conversationId });
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
   });
 
   it("shows the first delta immediately and batches later deltas for about 60ms", async () => {
@@ -802,4 +823,69 @@ describe("useDailyConversation", () => {
     newIdentitySnapshot.resolve(snapshot());
     unmount();
   });
+});
+
+it("repairs a replacement marker over REST and commits only the retried text", async () => {
+  const replacement = outputEvent("4", "output.started", { mode: "replace" });
+  const finalMessage = { ...message(assistantMessageId, "assistant", "2"), content: { kind: "text", text: "新回答" } };
+  const client = makeClient({
+    loadSnapshot: vi.fn(async () => snapshot({ activeTurn: turn("running") })),
+    listEvents: vi.fn(async () => ({ events: [replacement], nextAfterSeq: "4", lastEventSeq: "4", hasMore: false })),
+    streamEvents: vi.fn((_id, _input, signal) => waitStream([
+      outputEvent("1", "output.started", { mode: "append" }),
+      outputEvent("2", "output.delta", { outputSeq: "1", delta: "旧" }),
+      outputEvent("3", "output.delta", { outputSeq: "2", delta: "草稿" }),
+      outputEvent("5", "output.delta", { outputSeq: "1", delta: "新回答" }),
+      replacement,
+      outputEvent("6", "output.completed", { outputSeq: "1", charCount: 3 }),
+      { ...event("7", "message.created", { message: finalMessage }), messageId: assistantMessageId } as ConversationPublicEvent,
+      event("8", "turn.completed", { turn: turn("completed") }),
+    ], signal)),
+  });
+  const { result, unmount } = renderHook(() => useDailyConversation({ client, conversationId, identityGeneration: 1 }));
+  await waitFor(() => expect(result.current.state.status).toBe("completed"));
+  expect(result.current.messages).toEqual([expect.objectContaining({ content: "新回答" })]);
+  expect(result.current.state.activeOutput).toBeNull();
+  unmount();
+});
+
+it("invalidates a revoked identity while repairing progress instead of retrying its stream", async () => {
+  const onAuthRequired = vi.fn();
+  const client = makeClient({
+    loadSnapshot: vi.fn(async () => snapshot({ activeTurn: turn("running") })),
+    listEvents: vi.fn(async () => {
+      throw new DailySessionClientError({ code: "AUTH_REQUIRED", status: 401, message: "登录已失效" });
+    }),
+    streamEvents: vi.fn((_id, _input, signal) => waitStream([
+      event("2", "agent.progress", { phase: "model_processing", turn: 1 }),
+    ], signal)),
+  });
+  const { result, unmount } = renderHook(() =>
+    useDailyConversation({ client, conversationId, identityGeneration: 1, onAuthRequired }));
+  await waitFor(() => expect(onAuthRequired).toHaveBeenCalledTimes(1));
+  expect(client.streamEvents).toHaveBeenCalledTimes(1);
+  expect(result.current.state.appliedSeq).toBe("0");
+  expect(result.current.state.status).not.toBe("disconnected");
+  unmount();
+});
+
+it("offers manual reconnect on unexpected EOF at the last progress cursor", async () => {
+  const progress = event("1", "agent.progress", { phase: "model_processing", turn: 1 });
+  const transport = createDailySessionClient({
+    fetchFn: async () => new Response(
+      `id: ${conversationId}:1\nevent: agent.progress\ndata: ${JSON.stringify(progress)}\n\n`,
+      { headers: { "content-type": "text/event-stream" } },
+    ),
+  });
+  const streamEvents = vi.fn<DailySessionClient["streamEvents"]>()
+    .mockImplementationOnce(transport.streamEvents)
+    .mockImplementationOnce((_id, _input, signal) => waitStream([], signal));
+  const client = makeClient({ loadSnapshot: vi.fn(async () => snapshot({ activeTurn: turn("running") })), streamEvents });
+  const { result, unmount } = renderHook(() => useDailyConversation({ client, conversationId, identityGeneration: 1 }));
+  await waitFor(() => expect(result.current.state.status).toBe("disconnected"));
+  expect(result.current.state.notice).toBe("连接已中断");
+  act(() => result.current.reconnect());
+  expect(streamEvents).toHaveBeenLastCalledWith(conversationId, { afterSeq: "1" }, expect.any(AbortSignal));
+  expect(client.submitTurn).not.toHaveBeenCalled();
+  unmount();
 });

@@ -1,29 +1,23 @@
 "use client";
 
 import { useMemo } from "react";
-
+import { DailySessionHistory } from "@/components/chat/daily-session-history";
+import { AppShell } from "@/components/shell/app-shell";
 import { createDailySessionClient } from "@/features/chat/transports/daily-session-client";
-import { createXiaozhiTransport } from "@/features/chat/transports/xiaozhi-transport";
-import { useAppMode } from "@/providers/mode-provider";
-
-import { HistoryPageClient } from "./history-page-client";
 
 export default function HistoryPage() {
-  const { mode } = useAppMode();
-  const sessionTransport = useMemo(
-    () => (mode === "work" ? createXiaozhiTransport().sessions : undefined),
-    [mode],
-  );
-  const dailySessionClient = useMemo(
-    () => (mode === "daily" ? createDailySessionClient() : undefined),
-    [mode],
-  );
-
+  const client = useMemo(() => createDailySessionClient(), []);
   return (
-    <HistoryPageClient
-      dailySessionClient={dailySessionClient}
-      mode={mode}
-      sessionTransport={sessionTransport}
-    />
+    <AppShell title="历史对话">
+      <section className="resource-page">
+        <header className="page-heading">
+          <div>
+            <h1>历史对话</h1>
+            <p>查看、创建并管理决策持久会话</p>
+          </div>
+        </header>
+        <DailySessionHistory client={client} />
+      </section>
+    </AppShell>
   );
 }

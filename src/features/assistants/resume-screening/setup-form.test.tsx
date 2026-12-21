@@ -63,7 +63,7 @@ function makeClient(overrides: Partial<AssistantClient> = {}): AssistantClient {
 const authClient = {
   getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: { id: "u1", displayName: "管理员" } }),
   login: vi.fn(),
-  loginDemo: vi.fn(),
+
   logout: vi.fn(),
 };
 

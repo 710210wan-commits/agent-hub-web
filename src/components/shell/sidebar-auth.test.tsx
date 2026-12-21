@@ -10,7 +10,7 @@ import { Sidebar } from "./sidebar";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/chat",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams("mode=work"),
+  useSearchParams: () => new URLSearchParams("mode=1"),
 }));
 
 const fullUser = {
@@ -25,7 +25,7 @@ function createClientStub(
   return {
     getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: fullUser }),
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -60,39 +60,7 @@ describe("Sidebar 登录身份与退出", () => {
     expect(screen.queryByText("演示用户")).not.toBeInTheDocument();
   });
 
-  it("演示态：显示「未登录」与登录引导，提供「去登录」按钮", async () => {
-    const client = createClientStub({
-      getAuthStatus: vi.fn().mockResolvedValue({ enabled: false }),
-    });
-    renderSidebar(client);
 
-    await waitFor(() =>
-      expect(screen.getByText("未登录")).toBeInTheDocument(),
-    );
-    expect(screen.getByText("登录后可用知识库")).toBeInTheDocument();
-    expect(screen.queryByText("演示模式")).not.toBeInTheDocument();
-    // 提供登录入口，而不是退出按钮
-    expect(
-      screen.getByRole("button", { name: "去登录" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "退出登录" }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("演示态点「去登录」：注销演示会话，回到登录页", async () => {
-    const client = createClientStub({
-      getAuthStatus: vi.fn().mockResolvedValue({ enabled: false }),
-    });
-    renderSidebar(client);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "去登录" })).toBeInTheDocument(),
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "去登录" }));
-
-    await waitFor(() => expect(client.logout).toHaveBeenCalled());
-  });
 
   it("点击退出：调用 logout 并回到未登录态", async () => {
     const client = createClientStub();

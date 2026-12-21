@@ -52,6 +52,23 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe("projects-new transport", () => {
+  it("reports native 401 for create, history and stream without retrying expired streams", async () => {
+    const onAuthRequired = vi.fn();
+    const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    const transport = createProjectsNewTransport({ apiBaseUrl: "/agent-api", fetchFn, onAuthRequired, resumeDelayMs: 1 });
+    const input = { mode: "daily" as const, content: "测试", selection: emptySelection };
+    await expect(transport.createRun(input)).rejects.toThrow();
+    await expect(transport.sessions!.listSessions()).rejects.toThrow();
+    await expect(transport.sessions!.loadSession("c")).rejects.toThrow();
+    expect(onAuthRequired).toHaveBeenCalledTimes(3);
+    fetchFn.mockResolvedValueOnce(Response.json({taskId:"t", conversationId:"c", turnId:"turn"}));
+    await transport.createRun(input);
+    const events = [];
+    for await (const event of transport.streamRun("t")) events.push(event);
+    expect(onAuthRequired).toHaveBeenCalledTimes(4);
+    expect(fetchFn).toHaveBeenCalledTimes(5);
+    expect(events).toEqual([]);
+  });
   it("posts an empty-selection task to the current backend contract", async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       jsonResponse({ taskId: "task-1", status: "running" }),
@@ -97,11 +114,12 @@ describe("projects-new transport", () => {
 
     await expect(
       transport.createRun({
+        // @ts-expect-error Deliberately simulate a stale caller.
         mode: "work",
         content: "生成办公报告",
         selection: emptySelection,
       }),
-    ).rejects.toThrow("工作场景 Loop 尚未接入");
+    ).rejects.toThrow("不支持该会话模式");
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
@@ -115,7 +133,7 @@ describe("projects-new transport", () => {
 
     await expect(
       transport.createRun({
-        mode: "work",
+        mode: "daily",
         content: "分析风险",
         selection: {
           ...emptySelection,

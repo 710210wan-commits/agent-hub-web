@@ -18,6 +18,11 @@ for (const document of [
     test.skip(!fixtures, "Run with the isolated Task 5 backend and synthetic document directory");
     if (!fixtures) return;
 
+    const streams: string[] = [];
+    page.on("request", request => {
+      const url = new URL(request.url());
+      if (/\/conversations\/[^/]+\/(stream|events)$/.test(url.pathname)) streams.push(url.pathname);
+    });
     await page.goto("/assistants");
     await signIn(page);
     await expect(page.getByRole("link", { name: /简历筛选助手/ })).toBeVisible();
@@ -40,6 +45,8 @@ for (const document of [
     await page.getByText(/查看证据/).first().click();
     await expect(page.getByText(document.location, { exact: true }).first()).toBeVisible();
 
+    await expect(page.getByText("连接已中断")).toHaveCount(0);
+    expect(streams).toEqual([]);
     await page.goto("/history?mode=1");
     const group = page.getByRole("list", { name: "单份简历分析会话" });
     await group.locator(`a[href*="conversation=${id}"]`).click();

@@ -30,12 +30,12 @@ import type { ConversationCapabilityCatalog } from "@/features/chat/capabilities
 import { ActivityLine } from "./activity-line";
 import { ChatEmptyState } from "./chat-empty-state";
 import { Composer } from "./composer";
-import { DailySessionAuthNotice } from "./daily-session-auth-notice";
 import { MessageList } from "./message-list";
 
 export function DailySessionView({
   client,
   conversationId,
+  draftId,
   onConversationResolved,
   capabilityClient = defaultDailyCapabilityClient,
   hrClient,
@@ -43,17 +43,29 @@ export function DailySessionView({
 }: {
   client: DailySessionClient;
   conversationId?: string;
+  draftId?: string;
   onConversationResolved?(conversationId: string): void;
   capabilityClient?: DailyCapabilityClient;
   hrClient?: HrScreeningClient;
   profileClient?: Pick<AssistantClient, "getResumeProfileSession">;
 }) {
   const auth = useDailySessionAuthBridge();
-  if (!auth.enabled) return <DailySessionAuthNotice />;
+  // Accepting the first Turn promotes this draft in place. Any other navigation
+  // starts a fresh composer, including Back to the original draft URL.
+  const route = conversationId ? `conversation:${conversationId}` : `draft:${draftId ?? ""}`;
+  const [scope, setScope] = useState({ route, revision: 0, acceptedRoute: "" });
+  if (scope.route !== route) {
+    setScope({
+      route,
+      revision: scope.revision + (scope.acceptedRoute === route ? 0 : 1),
+      acceptedRoute: "",
+    });
+  }
+  if (!auth.enabled) return null;
 
   return (
     <AuthenticatedDailySessionView
-      key={`${auth.identityGeneration}:${conversationId ?? "new"}`}
+      key={`${auth.identityGeneration}:${scope.revision}`}
       capabilityClient={capabilityClient}
       client={client}
       conversationId={conversationId}
@@ -61,7 +73,10 @@ export function DailySessionView({
       hrClient={hrClient}
       profileClient={profileClient}
       onAuthRequired={auth.onAuthRequired}
-      onConversationResolved={onConversationResolved}
+      onConversationResolved={id => {
+        setScope({ ...scope, acceptedRoute: `conversation:${id}` });
+        onConversationResolved?.(id);
+      }}
     />
   );
 }
@@ -223,6 +238,11 @@ function AuthenticatedDailySessionView({
         <MessageList
           followOutput
           messages={controller.messages}
+          noticesByMessageId={Object.fromEntries(
+            Object.values(controller.state.messagesById)
+              .filter(message => message.role === "assistant")
+              .map(message => [message.messageId, Object.values(controller.state.turnNotices[message.turnId] ?? {})]),
+          )}
           onRegenerate={canRegenerate ? () => void controller.regenerate() : undefined}
           onOpenScreeningResult={isHrConversation ? batchId => selectScreeningResult({ batchId }) : undefined}
           run={run}
@@ -233,7 +253,7 @@ function AuthenticatedDailySessionView({
       {controller.state.notice ? (
         <div className="run-actions">
           <InlineError message={controller.state.notice} />
-          {controller.state.status === "disconnected" ? (
+          {controller.state.status === "disconnected" || controller.state.status === "stale" ? (
             <button onClick={controller.reconnect} type="button">
               重新连接
             </button>
@@ -298,6 +318,7 @@ function presentRun(input: {
   completedStepCount: number;
   hasToolActivity: boolean;
   toolSteps: ChatRunView["toolSteps"];
+  turnNotices: Record<string, Record<string, string>>;
   notice: string | null;
   activeTurn: { turnId: string } | null;
   activeOutput: { messageId: string } | null;
@@ -337,7 +358,7 @@ function presentRun(input: {
       input.activeOutput?.messageId ?? canonicalAssistant?.messageId ?? null,
     activity: input.activity,
     activityHistory: [],
-    notices: [],
+    notices: input.activeTurn ? Object.values(input.turnNotices[input.activeTurn.turnId] ?? {}) : [],
     completedStepCount: input.completedStepCount,
     hasToolActivity: input.hasToolActivity,
     toolSteps: input.toolSteps,

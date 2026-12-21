@@ -59,13 +59,9 @@ function createClient(): DailySessionClient {
 
 function createAuthClient(enabled = true): GlobalAuthClient {
   return {
-    getAuthStatus: vi.fn().mockResolvedValue(
-      enabled
-        ? { enabled: true, user: { id: "user-1", displayName: "测试用户" } }
-        : { enabled: false },
-    ),
+    getAuthStatus: enabled ? vi.fn().mockResolvedValue({ enabled: true, user: { id: "user-1", displayName: "测试用户" } }) : vi.fn().mockRejectedValue({code:"AUTH_REQUIRED"}),
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn(),
   };
 }
@@ -321,13 +317,11 @@ describe("DailySessionHistory", () => {
     expect(screen.queryByText("边境态势分析")).not.toBeInTheDocument();
   });
 
-  it("shows a full-login notice in demo mode without loading conversations", async () => {
+  it("blocks anonymous access without loading conversations", async () => {
     const client = createClient();
     renderHistory(client, createAuthClient(false));
 
-    expect(
-      await screen.findByRole("heading", { name: "完整登录后使用决策会话" }),
-    ).toBeInTheDocument();
+    await screen.findByText("anonymous");
     expect(client.listConversations).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "退出登录" })).not.toBeInTheDocument();
   });

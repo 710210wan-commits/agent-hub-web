@@ -242,11 +242,8 @@ async function login(client, input) {
     method: "POST",
     body,
   });
-  if (loginResult?.kbUnavailable === true) {
-    await client.json("/agent-api/auth/xiaozhi-login", { method: "POST", body });
-  }
-  const status = await client.json("/agent-api/auth/xiaozhi-status");
-  if (status?.enabled !== true || typeof status.user?.id !== "string") {
+  const status = await client.json("/agent-api/auth/me");
+  if (typeof status?.user?.id !== "string" || status.user.id !== loginResult?.user?.id) {
     throw new Error("登录后身份校验失败");
   }
   return status.user;

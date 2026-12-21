@@ -8,13 +8,14 @@ const PRIVATE_DECISION = "PRIVATE_CONTENT_BEFORE_DELAYED_TOOL_CALL";
 test("普通问答由多个 durable delta 至少增长两次，刷新后与拼接正文一致", async ({
   page,
 }) => {
-  await login(page, "ordinary");
+  await login(page);
   await observeAssistantGrowth(page);
-  const conversationId = await submit(page, "TASK7 ordinary streaming");
+  const conversationId = await submit(page, "TASK7 ordinary streaming 请分三段展示真实正文");
 
   await expect(page.locator("article.message-assistant .message-markdown")).toContainText(
     "第三段完成回答",
   );
+  await expectCompletedTurn(page.request, conversationId);
   const evidence = await publicEvidence(page, conversationId);
   const deltas = evidence.events.filter(event => event.type === "output.delta");
   expect(deltas.length).toBeGreaterThanOrEqual(2);
@@ -31,12 +32,10 @@ test("普通问答由多个 durable delta 至少增长两次，刷新后与拼�
 test("工具决策中间 content 不进事件库或浏览器，最终正文仍多次增长", async ({
   page,
 }) => {
-  await login(page, "tool");
+  await login(page);
   await observeAssistantGrowth(page);
   const conversationId = await submit(page, "TASK7 delayed tool decision");
-  await expect
-    .poll(() => backendState(page.request, conversationId), { timeout: 20_000 })
-    .toMatchObject({ turnStatus: "completed", errorCode: null });
+  await expectCompletedTurn(page.request, conversationId);
 
   await expect(page.locator("article.message-assistant .message-markdown")).toContainText(
     "回答到此完成",
@@ -49,12 +48,14 @@ test("工具决策中间 content 不进事件库或浏览器，最终正文仍�
   expect(deltas.length).toBeGreaterThanOrEqual(2);
   expect(deltas.map(event => String(event.payload.delta)).join("")).toBe(TOOL_ANSWER);
   expect(await distinctGrowths(page, TOOL_ANSWER)).toBeGreaterThanOrEqual(2);
-  await page.getByRole("button", { name: "查看执行过程" }).click();
-  await expect(page.getByText(/已完成 1 个工具步骤/)).toBeVisible();
+  const steps = page.getByRole("button", { name: "已完成 1 个工具步骤" });
+  await steps.click();
+  await expect(steps).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".execution-tool-list li")).toHaveText(["Task7Lookup已完成"]);
 });
 
 test("中途停止后无晚到 delta，partial 刷新后仍可读", async ({ page }) => {
-  await login(page, "cancel");
+  await login(page);
   const conversationId = await submit(page, "TASK7 cancel after first delta");
   const answer = page.locator("article.message-assistant .message-markdown");
   await expect(answer).toContainText("停止前已经公开的正文");
@@ -74,8 +75,8 @@ test("中途停止后无晚到 delta，partial 刷新后仍可读", async ({ pag
 
 test("SSE 断线重连不重复正文，也不重复模型执行", async ({ page, request }) => {
   await installControllableStream(page);
-  await login(page, "reconnect");
-  const conversationId = await submit(page, "TASK7 reconnect once");
+  await login(page);
+  const conversationId = await submit(page, "TASK7 reconnect once 请展示断线前正文和重连后的完整正文");
   const answer = page.locator("article.message-assistant .message-markdown");
   await expect(answer).toContainText("断线前正文");
 
@@ -86,6 +87,7 @@ test("SSE 断线重连不重复正文，也不重复模型执行", async ({ page
   await expect(answer).toContainText("重连后的完整正文");
   await expect(answer).toHaveText("断线前正文，重连后的完整正文");
 
+  await expectCompletedTurn(request, conversationId);
   const state = await backendState(request, conversationId);
   expect(state.finalStreamCalls).toBe(1);
   const evidence = await publicEvidence(page, conversationId);
@@ -97,10 +99,26 @@ test("SSE 断线重连不重复正文，也不重复模型执行", async ({ page
   ).toBe("断线前正文，重连后的完整正文");
 });
 
-async function login(page: Page, suffix: string) {
+test("登录失效后创建会话收到真实 401，清空输入并返回全局登录", async ({ page }) => {
+  await login(page);
+  const draft = "登录过期时不得重放";
+  await page.getByRole("textbox", { name: "消息" }).fill(draft);
+  const status = await page.evaluate(async () =>
+    (await fetch("/agent-api/auth/logout", { method: "POST" })).status);
+  expect(status).toBe(200);
+  const response = page.waitForResponse(res =>
+    res.request().method() === "POST" && res.url().endsWith("/agent-api/conversations"));
+  await page.getByRole("button", { name: "发送", exact: true }).click();
+  expect((await response).status()).toBe(401);
+  await expect(page.getByRole("heading", { name: "登录", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "消息" })).toHaveCount(0);
+  await expect(page.getByText(draft)).toHaveCount(0);
+});
+
+async function login(page: Page) {
   await page.goto("/chat?mode=1");
   await expect(page.getByRole("heading", { name: "登录" })).toBeVisible();
-  await page.getByRole("textbox", { name: "用户名" }).fill(`task7-${suffix}`);
+  await page.getByRole("textbox", { name: "用户名" }).fill("task7");
   await page.getByLabel("密码").fill("controlled-fixture-only");
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "消息" })).toBeVisible();
@@ -191,6 +209,11 @@ async function publicEvidence(page: Page, conversationId: string) {
     ]);
     return { events: events.events as PublicEvent[], snapshot };
   }, conversationId);
+}
+
+async function expectCompletedTurn(request: APIRequestContext, id: string) {
+  await expect.poll(() => backendState(request, id), { timeout: 20_000 })
+    .toMatchObject({ turnStatus: "completed", errorCode: null });
 }
 
 async function backendState(request: APIRequestContext, conversationId: string) {

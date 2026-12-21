@@ -705,3 +705,68 @@ describe("dailyConversationReducer", () => {
     expect(deleted.conversation?.status).toBe("deleted");
   });
 });
+
+it("uses the separately committed answer when a failed stream leaves an unfinished draft", () => {
+  const initial = createInitialDailyConversationState("test");
+  const running = dailyConversationReducer(initial, { type: "receipt.apply", receipt: receipt("running") });
+  const draft = dailyConversationReducer(running, { type: "event.apply", event: outputEvent("1", "output.started", { mode: "append" }) });
+  const partial = dailyConversationReducer(draft, { type: "event.apply", event: outputEvent("2", "output.delta", { outputSeq: "1", delta: "只写一半" }) });
+  const answer = message(clientRequestId, "assistant", "3");
+  const committed = { ...event("3", "message.created", { message: answer }), messageId: answer.messageId } as ConversationPublicEvent;
+  expect(() => dailyConversationReducer(partial, { type: "event.apply", event: {
+    ...committed, taskId: userMessageId,
+  } as ConversationPublicEvent })).toThrow();
+  const live = dailyConversationReducer(partial, { type: "event.apply", event: committed });
+  const restored = dailyConversationReducer(initial, { type: "snapshot.install", snapshot: snapshot({
+    messages: [answer],
+    partialOutput: {
+      messageId: assistantMessageId, turnId, taskId, content: "只写一半", lastOutputSeq: "1",
+      status: "failed", updatedAt: metadata.updatedAt,
+    },
+  }) });
+  for (const state of [live, restored]) {
+    expect(state.activeOutput).toBeNull();
+    expect(selectDailyConversationMessages(state)).toEqual([answer]);
+  }
+});
+
+describe("progress during a durable turn", () => {
+  const running = dailyConversationReducer(createInitialDailyConversationState("test"),
+    { type: "receipt.apply", receipt: receipt("running") });
+  it("deduplicates replayed notices and preserves them on completion", () => {
+    let state = running;
+    const apply = (item: ConversationPublicEvent) => {
+      state = dailyConversationReducer(state, { type: "event.apply", event: item });
+    };
+    apply(event("1", "agent.progress", { phase: "answer_review", turn: 1 }));
+    expect(state.activity).toContain("检查答案");
+    apply(event("2", "context.compaction", { watermark: "compact", initialPressureRatio: 0.9, pressureRatio: 0.5, compactedMessageCount: 2, compactedGroupCount: 1 }));
+    apply(event("3", "loop.guard", { layer: "L1", reason: "exact_duplicate", action: "skip" }));
+    const retry = event("4", "task.reflexion", { phase: "retry", attemptIndex: 1, nextAttemptIndex: 2, evaluationStatus: "failure" });
+    apply(retry);
+    apply(retry);
+    expect(Object.values(state.turnNotices[turnId])).toContainEqual(expect.stringContaining("正在重新执行"));
+    apply(event("5", "task.reflexion", { phase: "rechecked", attemptIndex: 2, evaluationStatus: "success" }));
+    apply(event("6", "turn.completed", { turn: turnState("completed") }));
+    expect(Object.values(state.turnNotices[turnId])).toEqual([
+      expect.stringContaining("压缩上下文"), expect.stringContaining("重复调用"), "已重新执行，复检通过",
+    ]);
+    expect(state.status).toBe("completed");
+  });
+
+  it("does not reopen a cancelling turn or apply feedback for a different task", () => {
+    const cancel = dailyConversationReducer(running, { type: "cancel.requested" });
+    const next = dailyConversationReducer(cancel, { type: "event.apply", event: event("1", "agent.progress", { phase: "model_processing", turn: 1 }) });
+    expect(next).toMatchObject({ status: "cancelling", appliedSeq: "1", activity: cancel.activity });
+    const other = dailyConversationReducer(running, { type: "event.apply", event: {
+      ...event("1", "agent.progress", { phase: "model_processing", turn: 1 }), taskId: userMessageId,
+    } as ConversationPublicEvent });
+    expect(other.activity).toBe(running.activity);
+  });
+
+  it("rejects replacing another message in the same turn", () => {
+    const started = dailyConversationReducer(running, { type: "event.apply", event: outputEvent("1", "output.started", { mode: "append" }) });
+    expect(() => dailyConversationReducer(started, { type: "event.apply", event:
+      outputEvent("2", "output.started", { mode: "replace" }, { messageId: userMessageId }) })).toThrow();
+  });
+});

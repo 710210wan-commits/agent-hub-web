@@ -146,17 +146,15 @@ export interface ListKbDocumentsOptions {
 
 // ========== 401 钩子（统一登录收口） ==========
 //
-// 知识库不再自行处理登录：任何接口 401（会话失效）时通知全局登录层，
-// 由 useKbAuthBridge 决定 invalidate（完整态）还是页面内引导（演示态）。
-
+// Capture the handler before fetch so stale responses cannot affect another account.
 let unauthorizedHandler: (() => void) | null = null;
 
 export function setKbUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
-function notifyUnauthorized(error: KbApiError): KbApiError {
-  if (error.kind === "unauthorized") {
+function notifyUnauthorized(handler: typeof unauthorizedHandler, error: KbApiError): KbApiError {
+  if (handler === unauthorizedHandler && error.kind === "unauthorized") {
     unauthorizedHandler?.();
   }
   return error;
@@ -182,6 +180,7 @@ function assertSuccess<T extends { success?: boolean; message?: string }>(
 }
 
 async function kbFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const handler = unauthorizedHandler;
   let response: Response;
   try {
     const headers = new Headers(init?.headers);
@@ -207,7 +206,7 @@ async function kbFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.ok) {
     return payload as T;
   }
-  throw notifyUnauthorized(classifyFailure(response.status, payload));
+  throw notifyUnauthorized(handler, classifyFailure(response.status, payload));
 }
 
 /**
@@ -247,22 +246,19 @@ function classifyFailure(
 ): KbApiError {
   const detail = errorDetail(payload);
   if (status === 401) {
-    return new KbApiError("unauthorized", status, "请先登录后再访问知识库");
+    return new KbApiError("unauthorized", status, "知识库暂不可用");
   }
   if (status === 503 && hasKbUnavailableFlag(payload)) {
-    return new KbApiError("kbUnavailable", status, "知识库功能未启用");
+    return new KbApiError("kbUnavailable", status, "知识库暂不可用");
   }
-  if (status === 502 || status === 504) {
-    // 502 常是上游 xiaozhi 的具体失败（如模型未配置凭证），message 带 "[kind] " 前缀，
-    // 剥掉前缀透出原因，否则用户只看到「暂不可用」无法定位问题。
-    const reason = detail?.replace(/^\[\w+\]\s*/, "");
-    // 会话缺少 xiaozhi token 是登录态问题，DSI 的技术性排查说明对用户无意义，替换为登录引导
-    const message = reason?.includes("未获取到 xiaozhi 认证 Token")
-      ? "知识库服务暂不可用，请登录后操作"
-      : reason
-        ? `知识库服务暂不可用：${reason}`
-        : "知识库服务暂不可用，请稍后重试";
-    return new KbApiError("unavailable", status, message);
+  if (status === 403) {
+    return new KbApiError("unknown", status, "无权访问该知识库");
+  }
+  if ((status === 502 || status === 504) && detail && !/登录|授权|认证|token|xiaozhi|api.key/i.test(detail)) {
+    return new KbApiError("unavailable", status, "知识库暂不可用：" + detail.replace(/^\[\w+\]\s*/, ""));
+  }
+  if (status >= 500) {
+    return new KbApiError("unavailable", status, "知识库暂不可用，请稍后重试");
   }
   if (status === 404) {
     return new KbApiError("notFound", status, "知识库或文档不存在，可能已被删除");
@@ -478,6 +474,7 @@ export async function exportKbDatabase(
     `/api/kb/databases/${encodeURIComponent(kbId)}/export` +
     `?format=${encodeURIComponent(format)}`;
 
+  const handler = unauthorizedHandler;
   let response: Response;
   try {
     response = await fetch(`${resolveBase()}${path}`, {
@@ -495,7 +492,7 @@ export async function exportKbDatabase(
     } catch {
       // 非 JSON 错误响应，走状态码分类
     }
-    throw notifyUnauthorized(classifyFailure(response.status, payload));
+    throw notifyUnauthorized(handler, classifyFailure(response.status, payload));
   }
 
   const blob = await response.blob();
@@ -637,6 +634,7 @@ export async function downloadKbDocument(
     `/api/kb/documents/${encodeURIComponent(fileId)}/download` +
     `?kb_id=${encodeURIComponent(kbId)}`;
 
+  const handler = unauthorizedHandler;
   let response: Response;
   try {
     response = await fetch(`${resolveBase()}${path}`, {
@@ -654,7 +652,7 @@ export async function downloadKbDocument(
     } catch {
       // 非 JSON 错误响应，走状态码分类
     }
-    throw notifyUnauthorized(classifyFailure(response.status, payload));
+    throw notifyUnauthorized(handler, classifyFailure(response.status, payload));
   }
 
   const blob = await response.blob();

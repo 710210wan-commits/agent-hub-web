@@ -8,10 +8,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { LoadingState } from "@/components/states/loading-state";
-import { SkillMarketWorkPlaceholder } from "@/features/skills/catalog/skill-catalog-plaza";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
 import { SkillBackLink } from "@/features/skills/components/skill-back-link";
-import { useAppMode } from "@/providers/mode-provider";
 
 import type { SkillMarketClient } from "../api/client";
 import { getBrowserSkillMarketClient } from "../api/browser-client";
@@ -30,8 +28,6 @@ interface EditBuffer { files: string; metadata: string }
 type Action = "delete" | "save" | "submit";
 
 export function SkillDraftEditor({ client, id }: { client?: SkillMarketClient; id: string }) {
-  const { mode } = useAppMode();
-  if (mode === "work") return <SkillMarketWorkPlaceholder />;
   return <SkillDraftEditorDaily client={client ?? getBrowserSkillMarketClient()} id={id} />;
 }
 

@@ -41,7 +41,7 @@ function client(overrides: Partial<AssistantClient> = {}): AssistantClient {
 const authClient = {
   getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: { id: "u1", displayName: "管理员" } }),
   login: vi.fn(),
-  loginDemo: vi.fn(),
+
   logout: vi.fn(),
 };
 
@@ -62,7 +62,6 @@ describe("AssistantPlaza", () => {
     expect(link).toHaveAttribute("href", "/assistants/resume-screening");
     expect(screen.queryByText(/创建助手|智能体 Builder/i)).not.toBeInTheDocument();
     expect(getNavigation("daily").find((item) => item.id === "assistants")?.href).toBe("/assistants");
-    expect(getNavigation("work").find((item) => item.id === "assistants")?.href).toBe("/assistants");
   });
 
   it("invalidates global auth on 401", async () => {

@@ -15,13 +15,13 @@ const catalog: ConversationCapabilityCatalog = {
   ] },
 };
 
-function SelectableComposer({ current = catalog, mode = "daily" }: {
-  current?: ConversationCapabilityCatalog; mode?: "daily" | "work";
+function SelectableComposer({ current = catalog }: {
+  current?: ConversationCapabilityCatalog;
 }) {
   const [selection, setSelection] = useState(createEmptySelection);
-  return <Composer input="" mode={mode} selection={selection} status="idle"
+  return <Composer input="" mode="daily" selection={selection} status="idle"
     onChange={vi.fn()} onSelectionChange={setSelection} onSend={vi.fn()} onStop={vi.fn()}
-    capabilityMode={mode === "daily" ? "selectable" : "preconfigured"} capabilityCatalog={current} />;
+    capabilityMode="selectable" capabilityCatalog={current} />;
 }
 
 describe("Daily MCP composer", () => {
@@ -53,9 +53,4 @@ describe("Daily MCP composer", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
-  it("keeps Work preconfigured even with an available Daily catalog", () => {
-    render(<SelectableComposer mode="work" />);
-    expect(screen.getByRole("button", { name: "MCP" })).toBeDisabled();
-    expect(screen.getByText("工作智能体已预配置知识库、Skill 与 MCP")).toBeInTheDocument();
-  });
 });

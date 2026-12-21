@@ -31,9 +31,9 @@ function createClientStub(
   overrides: Partial<GlobalAuthClient> = {},
 ): GlobalAuthClient {
   return {
-    getAuthStatus: vi.fn().mockResolvedValue({ enabled: false }),
+    getAuthStatus: vi.fn().mockResolvedValue({ user: { id: "u", displayName: "测试" } }),
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -60,42 +60,12 @@ describe("知识库列表页 × 全局登录态（Task 6）", () => {
     listKbDatabases.mockReset();
   });
 
-  it("演示态：不请求受保护接口，页面内引导完整登录", async () => {
+  it.each([401, 502, 503])("KB %i only shows the local error", async status => {
+    listKbDatabases.mockRejectedValue(new KbApiError(status === 401 ? "unauthorized" : "unavailable", status, "知识库暂不可用"));
     renderPage(createClientStub());
-    await waitFor(() =>
-      expect(screen.getByTestId("auth-status").textContent).toBe("demo"),
-    );
-
-    await waitFor(() =>
-      expect(screen.getByText("登录后使用知识库")).toBeInTheDocument(),
-    );
-    expect(screen.queryByLabelText("用户名")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("密码")).not.toBeInTheDocument();
-    // 列表未成功加载时不显示「新建知识库」
-    expect(
-      screen.queryByRole("button", { name: "新建知识库" }),
-    ).not.toBeInTheDocument();
-    expect(listKbDatabases).not.toHaveBeenCalled();
-    // 演示态不被踢出
-    expect(screen.getByTestId("auth-status").textContent).toBe("demo");
-  });
-
-  it("演示态 + 401：点「去登录」回到未登录态（AuthBoundary 将渲染登录页）", async () => {
-    listKbDatabases.mockRejectedValue(
-      new KbApiError("unauthorized", 401, "请先登录后再访问知识库"),
-    );
-    renderPage(createClientStub());
-    await waitFor(() =>
-      expect(screen.getByText("登录后使用知识库")).toBeInTheDocument(),
-    );
-
-    // 侧栏和引导卡片都有「去登录」，点引导卡片上的那个（页面内容区最后一个）
-    const goLoginButtons = screen.getAllByRole("button", { name: "去登录" });
-    goLoginButtons[goLoginButtons.length - 1].click();
-
-    await waitFor(() =>
-      expect(screen.getByTestId("auth-status").textContent).toBe("anonymous"),
-    );
+    expect(await screen.findByText("知识库暂不可用")).toBeInTheDocument();
+    expect(screen.getByTestId("auth-status")).toHaveTextContent("authenticated");
+    expect(screen.queryByText("去登录")).toBeNull();
   });
 
   it("完整登录态 + 正常数据：渲染知识库列表", async () => {
