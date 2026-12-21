@@ -9,4 +9,6 @@ test-results
 !.env.example
 *.log
 docs
-e2e
+# Type-checked by scripts/test-skill-market-parallel-run.ts during next build.
+e2e/**
+!e2e/fixtures/global-auth.ts
