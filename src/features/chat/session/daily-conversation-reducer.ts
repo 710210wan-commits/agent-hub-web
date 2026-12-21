@@ -1,3 +1,4 @@
+import { agentProgressLabel, conversationNotice } from "../transports/conversation-activity";
 import type {
   AcceptedConversationTurn,
   ConversationMessage,
@@ -77,6 +78,7 @@ export interface DailyConversationState {
   hrRefreshToken: number;
   hasToolActivity: boolean;
   toolSteps: ChatToolStep[];
+  turnNotices: Record<string, Record<string, string>>;
   notice: string | null;
 }
 
@@ -146,6 +148,7 @@ export function createInitialDailyConversationState(
     hrRefreshToken: 0,
     hasToolActivity: false,
     toolSteps: [],
+    turnNotices: {},
     notice: null,
   };
 }
@@ -266,19 +269,24 @@ function installSnapshot(
 ): DailyConversationState {
   const messagesById: Record<string, ConversationMessage> = {};
   for (const message of snapshot.messages) messagesById[message.messageId] = message;
+  // A failed stream may have been superseded by a separately committed answer.
+  const draft = snapshot.partialOutput;
+  const superseded = draft?.status === "failed" && snapshot.messages.some(
+    message => message.role === "assistant" && message.turnId === draft.turnId && message.messageId !== draft.messageId,
+  );
   return {
     ...state,
     conversation: snapshot.conversation,
     messagesById,
     activeTurn: snapshot.activeTurn,
-    activeOutput: snapshot.partialOutput
+    activeOutput: draft && !superseded
       ? {
-          messageId: snapshot.partialOutput.messageId,
-          turnId: snapshot.partialOutput.turnId,
-          taskId: snapshot.partialOutput.taskId,
-          lastOutputSeq: snapshot.partialOutput.lastOutputSeq,
-          content: snapshot.partialOutput.content,
-          status: snapshot.partialOutput.status,
+          messageId: draft.messageId,
+          turnId: draft.turnId,
+          taskId: draft.taskId,
+          lastOutputSeq: draft.lastOutputSeq,
+          content: draft.content,
+          status: draft.status,
         }
       : null,
     appliedSeq: "0",
@@ -291,6 +299,7 @@ function installSnapshot(
     hrRefreshToken: state.hrRefreshToken + 1,
     hasToolActivity: false,
     toolSteps: [],
+    turnNotices: {},
     notice: null,
   };
 }
@@ -396,14 +405,21 @@ function applyEvent(
         (message.messageId === activeOutput.messageId ||
           message.turnId === activeOutput.turnId)
       ) {
+        // A non-streaming fallback has its own message ID and no output.completed.
+        // A message using the stream ID must still match the sealed draft exactly.
+        const sameDraft = message.messageId === activeOutput.messageId;
+        const validFinal = sameDraft
+          ? activeOutput.status === "completed" &&
+            message.content.kind === "text" && message.content.text === activeOutput.content
+          : activeOutput.status === "streaming" || activeOutput.status === "failed";
         if (
-          event.messageId !== activeOutput.messageId ||
-          message.messageId !== activeOutput.messageId ||
+          event.messageId !== message.messageId ||
           message.turnId !== activeOutput.turnId ||
           event.turnId !== activeOutput.turnId ||
-          activeOutput.status !== "completed" ||
+          event.taskId !== activeOutput.taskId ||
+          message.conversationId !== event.conversationId ||
           message.content.kind !== "text" ||
-          message.content.text !== activeOutput.content
+          !validFinal
         ) {
           throw new ConversationOutputProtocolError(
             "最终消息与公开正文草稿不一致",
@@ -443,6 +459,30 @@ function applyEvent(
     case "turn.failed":
     case "turn.interrupted":
       return applyTurn(next, event.payload.turn);
+    case "agent.progress":
+    case "context.compaction":
+    case "loop.guard":
+    case "task.reflexion": {
+      const turn = next.activeTurn;
+      if (!turn || turn.turnId !== event.turnId || turn.taskId !== event.taskId ||
+          turn.status !== "running") return next;
+      if (event.type === "agent.progress") {
+        return { ...next, activity: agentProgressLabel(event.payload.phase) ?? next.activity };
+      }
+      // A retry and its recheck describe one action, even with other events between them.
+      const key = event.type === "task.reflexion" ? "reflexion" : "event:" + event.eventSeq;
+      const label = event.type === "task.reflexion"
+        ? reflexionNotice(event.payload)
+        : conversationNotice(event.type, event.payload);
+      if (!label) return next;
+      return {
+        ...next,
+        turnNotices: {
+          ...next.turnNotices,
+          [turn.turnId]: { ...next.turnNotices[turn.turnId], [key]: label },
+        },
+      };
+    }
     case "tool.started":
       if (event.turnId !== next.activeTurn?.turnId) return next;
       if (isTerminal(next.activeTurn.status)) return next;
@@ -494,6 +534,21 @@ function applyEvent(
   }
 }
 
+function reflexionNotice(
+  payload: Extract<ConversationPublicEvent, { type: "task.reflexion" }>["payload"],
+): string {
+  if (payload.phase === "retry") {
+    return payload.reflectionPersisted
+      ? "已保存修正经验，正在重新执行"
+      : "正在重新执行并复检";
+  }
+  switch (payload.evaluationStatus) {
+    case "success": return "已重新执行，复检通过";
+    case "failure": return "已重新执行，复检未通过";
+    case "unknown": return "已重新执行，复检结果待确认";
+  }
+}
+
 function isSnapshotReplay(
   state: DailyConversationState,
   eventSeq: string,
@@ -518,7 +573,13 @@ function startOutput(
       "公开正文事件与当前 Turn 不匹配",
     );
   }
-  if (state.activeOutput) {
+  if (state.activeOutput && (
+    event.payload.mode !== "replace" ||
+    state.activeOutput.status !== "streaming" ||
+    state.activeOutput.messageId !== event.messageId ||
+    state.activeOutput.turnId !== event.turnId ||
+    state.activeOutput.taskId !== event.taskId
+  )) {
     throw new ConversationOutputProtocolError("公开正文已经开始");
   }
   return {

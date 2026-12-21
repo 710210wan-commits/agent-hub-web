@@ -244,6 +244,23 @@ describe("DailySessionView", () => {
     expect(capabilityClient.getCatalog).not.toHaveBeenCalled();
   });
 
+  it("reconnects after REST recovery fails by loading a fresh snapshot", async () => {
+    const loadSnapshot = vi.fn<DailySessionClient["loadSnapshot"]>()
+      .mockResolvedValueOnce({ ...snapshot(), lastEventSeq: "1" })
+      .mockResolvedValueOnce(snapshot());
+    const client = makeClient({
+      loadSnapshot,
+      listEvents: vi.fn(async () => {
+        throw new DailySessionClientError({ code: "NETWORK_ERROR", message: "连接失败" });
+      }),
+    });
+    renderView(client);
+    fireEvent.click(await screen.findByRole("button", { name: "重新连接" }));
+    await waitFor(() => expect(loadSnapshot).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.streamEvents).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("历史执行状态待确认")).not.toBeInTheDocument();
+  });
+
   it("locks generic capabilities for HR and starts screening through the Daily controller", async () => {
     const client = makeClient({
       loadSnapshot: vi.fn(async () => ({

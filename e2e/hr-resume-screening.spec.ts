@@ -44,6 +44,26 @@ test("Plaza → 1 JD/20 resumes → criteria → partial/cancel/Continue/retry �
   await page.getByRole("button", { name: "确认并开始筛选" }).click();
 
   await expect(page.getByText("部分完成")).toBeVisible();
+  const answer = page.getByText("筛选批次已启动，请查看结果", { exact: true });
+  await expect(answer).toBeVisible();
+  await expect(page.getByText("连接已中断")).toHaveCount(0);
+
+  const conversationId = new URL(page.url()).searchParams.get("conversation");
+  const disconnected = await page.request.post(`${FIXTURE_ORIGIN}/__control`, {
+    data: { action: "disconnect", conversationId },
+  });
+  expect(disconnected.ok()).toBe(true);
+  const reconnect = page.getByRole("button", { name: "重新连接" });
+  await expect(reconnect).toBeVisible();
+  const resume = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname.endsWith(`/conversations/${conversationId}/stream`) &&
+      Number(url.searchParams.get("afterSeq")) > 0;
+  });
+  await reconnect.click();
+  await resume;
+  await expect(reconnect).toHaveCount(0);
+  await expect(answer).toHaveCount(1);
   const messageResult = page.getByRole("button", { name: "查看筛选结果", exact: true }).first();
   await messageResult.click();
   const drawer = page.getByRole("dialog", { name: "筛选结果" });
@@ -176,8 +196,15 @@ test("pastes a JD, adds only the 18th resume, downloads results and restores his
   await expect(composer.getByText("活跃简历 18 份")).toBeVisible();
   await composer.getByRole("textbox", { name: "消息" }).fill("汇总全部 18 人");
   await composer.getByRole("button", { name: "发送" }).click();
-  await expect(page.getByText("共筛选 18 人，推荐 18 人。")).toBeVisible();
+  const verifyReplacement = async () => {
+    await expect(page.getByText("共筛选 18 人，推荐 18 人。", { exact: true })).toBeVisible();
+    await expect(page.getByText("已重新执行，复检通过", { exact: true })).toBeVisible();
+    await expect(page.getByText(/正在重新执行/)).toHaveCount(0);
+    await expect(page.getByText(/待校验的旧草稿|连接已中断/)).toHaveCount(0);
+  };
+  await verifyReplacement();
   await page.reload();
+  await verifyReplacement();
   await expect(page.getByText("岗位描述 · 粘贴文本")).toBeVisible();
   await expect(page.getByText(jdText, { exact: true })).toHaveCount(0);
   await openSummary.click();

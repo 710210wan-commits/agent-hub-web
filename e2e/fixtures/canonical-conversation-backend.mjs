@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import {
   continueBatch,
@@ -397,6 +397,8 @@ async function submitTurn(item, body, response) {
     return;
   }
   if (item.hr && (body?.input?.screening || body?.input?.text === "确认筛选标准并开始筛选")) {
+    advance(item, "started");
+    appendEvent(item, "agent.progress", { phase: "request_understanding", turn: 1 }, { turnId, taskId });
     startBatch(item, body.input.screening?.scope);
     appendEvent(item, "tool.progress", hrProgress(item, item.hr.activeBatch ? "partial" : "completed"), {
       turnId,
@@ -405,7 +407,7 @@ async function submitTurn(item, body, response) {
     advance(item, "complete", "筛选批次已启动，请查看结果");
   } else if (item.hr && body?.input?.text === "汇总全部 18 人") {
     const { counts } = summarize(item);
-    advance(item, "complete", `共筛选 ${counts.total} 人，推荐 ${counts.recommended} 人。`);
+    advance(item, "complete", `共筛选 ${counts.total} 人，推荐 ${counts.recommended} 人。`, { replaceDraft: true });
   } else if (item.hr && body?.input?.text === "继续未完成的简历筛选批次") {
     continueBatch(item);
     appendEvent(item, "tool.progress", hrProgress(item, "running"), {
@@ -503,7 +505,7 @@ function hrProgress(item, phase) {
   };
 }
 
-function advance(item, phase, answer) {
+function advance(item, phase, answer, { replaceDraft = false } = {}) {
   const turn = item.activeTurn;
   if (!turn || isTerminal(turn.status)) return;
   if (phase === "started") {
@@ -536,6 +538,25 @@ function advance(item, phase, answer) {
     if (item.hr) {
       const batch = item.hr.activeBatch ?? item.hr.latestCompletedBatch;
       if (batch) assistant.artifactRefs = [{ kind: "screening_result", batchId: batch.batchId }];
+    }
+    if (replaceDraft) {
+      const identity = { turnId: turn.turnId, taskId: turn.taskId };
+      const output = { ...identity, messageId: assistant.messageId };
+      appendEvent(item, "output.started", { mode: "append" }, output);
+      appendEvent(item, "output.delta", { outputSeq: "1", delta: "待校验的旧草稿" }, output);
+      appendEvent(item, "task.reflexion", {
+        phase: "retry", attemptIndex: 1, nextAttemptIndex: 2, evaluationStatus: "failure",
+      }, identity);
+      appendEvent(item, "agent.progress", { phase: "answer_revision", turn: 1 }, identity);
+      appendEvent(item, "output.started", { mode: "replace" }, output);
+      appendEvent(item, "output.delta", { outputSeq: "1", delta: answer }, output);
+      appendEvent(item, "task.reflexion", {
+        phase: "rechecked", attemptIndex: 2, evaluationStatus: "success",
+      }, identity);
+      appendEvent(item, "output.completed", {
+        outputSeq: "1", charCount: Array.from(answer).length,
+        contentSha256: createHash("sha256").update(answer).digest("hex"),
+      }, output);
     }
     item.messages.push(assistant);
     appendEvent(item, "message.created", { message: assistant }, {

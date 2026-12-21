@@ -144,7 +144,10 @@ export function useDailyConversation({
   const applyEvent = useCallback(
     (event: ConversationPublicEvent) => {
       const before = stateRef.current.activeOutput;
-      if (event.type !== "output.delta") batchedDeltas.flush();
+      // A replacement installs a fresh draft and discards pending deltas after validation.
+      if (event.type !== "output.delta" && !(event.type === "output.started" && event.payload.mode === "replace")) {
+        batchedDeltas.flush();
+      }
       const next = commit({ type: "event.apply", event });
       const output = next.activeOutput;
 
@@ -326,11 +329,6 @@ export function useDailyConversation({
           commit({ type: "recovery.stale" });
           return;
         }
-        if (isDisconnected(error)) {
-          batchedDeltas.flush();
-          commit({ type: "stream.disconnected" });
-          return;
-        }
         batchedDeltas.flush();
         commit({ type: "stream.disconnected" });
       }
@@ -389,6 +387,10 @@ export function useDailyConversation({
           }
           if (isResyncRequired(error)) {
             batchedDeltas.flush();
+            commit({ type: "recovery.stale" });
+            return;
+          }
+          if (stateRef.current.conversation) {
             commit({ type: "recovery.stale" });
             return;
           }
@@ -610,6 +612,7 @@ export function useDailyConversation({
     const controller = new AbortController();
     workflowControllerRef.current = controller;
     if (
+      stateRef.current.status === "stale" ||
       stateRef.current.key !== identityKey(generation, id) ||
       !stateRef.current.conversation
     ) {

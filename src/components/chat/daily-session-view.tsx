@@ -222,6 +222,11 @@ function AuthenticatedDailySessionView({
         <MessageList
           followOutput
           messages={controller.messages}
+          noticesByMessageId={Object.fromEntries(
+            Object.values(controller.state.messagesById)
+              .filter(message => message.role === "assistant")
+              .map(message => [message.messageId, Object.values(controller.state.turnNotices[message.turnId] ?? {})]),
+          )}
           onRegenerate={canRegenerate ? () => void controller.regenerate() : undefined}
           onOpenScreeningResult={isHrConversation ? batchId => selectScreeningResult({ batchId }) : undefined}
           run={run}
@@ -232,7 +237,7 @@ function AuthenticatedDailySessionView({
       {controller.state.notice ? (
         <div className="run-actions">
           <InlineError message={controller.state.notice} />
-          {controller.state.status === "disconnected" ? (
+          {controller.state.status === "disconnected" || controller.state.status === "stale" ? (
             <button onClick={controller.reconnect} type="button">
               重新连接
             </button>
@@ -297,6 +302,7 @@ function presentRun(input: {
   completedStepCount: number;
   hasToolActivity: boolean;
   toolSteps: ChatRunView["toolSteps"];
+  turnNotices: Record<string, Record<string, string>>;
   notice: string | null;
   activeTurn: { turnId: string } | null;
   activeOutput: { messageId: string } | null;
@@ -336,7 +342,7 @@ function presentRun(input: {
       input.activeOutput?.messageId ?? canonicalAssistant?.messageId ?? null,
     activity: input.activity,
     activityHistory: [],
-    notices: [],
+    notices: input.activeTurn ? Object.values(input.turnNotices[input.activeTurn.turnId] ?? {}) : [],
     completedStepCount: input.completedStepCount,
     hasToolActivity: input.hasToolActivity,
     toolSteps: input.toolSteps,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ConversationEventPageSchema } from "./daily-session-contract";
 import { parseConversationSse } from "./conversation-sse";
 
 const conversationId = "10000000-0000-4000-8000-000000000001";
@@ -72,5 +73,28 @@ describe("parseConversationSse", () => {
     await expect(
       collect(frame({ data: { ...createdEvent, payload: {} } })),
     ).rejects.toMatchObject({ code: "INVALID_STREAM_EVENT" });
+  });
+});
+
+describe("canonical progress and retry frames", () => {
+  const base = {
+    ...createdEvent,
+    turnId: "20000000-0000-4000-8000-000000000002",
+    taskId: "30000000-0000-4000-8000-000000000003",
+  };
+  it.each([
+    ["output.started", { mode: "replace" }],
+    ["agent.progress", { phase: "request_understanding", turn: 1 }],
+    ["context.compaction", { watermark: "compact", initialPressureRatio: 0.9, pressureRatio: 0.5, compactedMessageCount: 2, compactedGroupCount: 1 }],
+    ["loop.guard", { layer: "L1", reason: "exact_duplicate", action: "skip" }],
+    ["task.reflexion", { phase: "retry", attemptIndex: 1, nextAttemptIndex: 2, evaluationStatus: "failure" }],
+  ] as const)("validates %s identically in SSE and REST", async (type, payload) => {
+    const data = { ...base, type, payload, ...(type === "output.started" ? { messageId: base.eventId } : {}) };
+    const page = { events: [data], nextAfterSeq: "3", lastEventSeq: "3", hasMore: false };
+    await expect(collect(frame({ event: type, data }))).resolves.toEqual([data]);
+    expect(ConversationEventPageSchema.parse(page)).toEqual(page);
+    const invalid = { ...data, payload: { ...payload, internalPrompt: "private" } };
+    await expect(collect(frame({ event: type, data: invalid }))).rejects.toMatchObject({ code: "INVALID_STREAM_EVENT" });
+    expect(ConversationEventPageSchema.safeParse({ ...page, events: [invalid] }).success).toBe(false);
   });
 });

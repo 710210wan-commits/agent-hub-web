@@ -3,8 +3,8 @@
   "contractId": "conversation.v1",
   "operationCount": 19,
   "schemaVersion": "0.2.0",
-  "sha256": "68ccd88c0831fdf9886518164644cc12d68705f60fb837ec1b229029f3ed3ca4",
-  "sourceCommit": "d2b076e4cec3d2810793c6b00ece1d4091f881f4",
+  "sha256": "4a709661da9a311dbbd3c095f7ebee0faddff85a413f629a08a4801fbb4f4f23",
+  "sourceCommit": "29e77e8ef9f660df95fdc0c27045359594a12e99",
   "sourcePath": "api/openapi/conversation.v1.json",
   "sourceRepository": "DSI"
 }
