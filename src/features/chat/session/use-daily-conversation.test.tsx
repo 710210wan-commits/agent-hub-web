@@ -203,6 +203,26 @@ describe("useDailyConversation", () => {
     unmount();
   });
 
+  it("retains the accepted stream on route catch-up and aborts it on unmount", async () => {
+    const client = makeClient({
+      createConversation: vi.fn(async () => ({ conversation: metadata(), reused: false })),
+      submitTurn: vi.fn(async () => accepted()),
+    });
+    const { result, rerender, unmount } = renderHook(
+      ({ id }: { id?: string }) => useDailyConversation({
+        client, conversationId: id, identityGeneration: 1, idFactory: () => turnKey,
+      }),
+      { initialProps: { id: undefined as string | undefined } },
+    );
+    await act(async () => void (await result.current.submit("首轮问题")));
+    await waitFor(() => expect(client.streamEvents).toHaveBeenCalledOnce());
+    const signal = vi.mocked(client.streamEvents).mock.calls[0][2];
+    rerender({ id: conversationId });
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+  });
+
   it("shows the first delta immediately and batches later deltas for about 60ms", async () => {
     const releaseBurst = deferred<void>();
     const client = makeClient({

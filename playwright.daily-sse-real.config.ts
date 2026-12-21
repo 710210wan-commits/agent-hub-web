@@ -23,12 +23,12 @@ export default defineConfig({
   webServer: [
     {
       command: "pnpm exec tsx tests/conversations/daily-sse-e2e-server.mjs",
-      cwd: "../DSI-agent-loop/api",
+      cwd: process.env.DSI_API_DIR ?? "../DSI-agent-loop/api",
       url: "http://127.0.0.1:3207/__health",
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
-        SESSION_TEST_DATABASE_URL:
+        SESSION_TEST_DATABASE_URL: process.env.SESSION_TEST_DATABASE_URL ??
           "postgresql://postgres:postgres@127.0.0.1:5432/dsi_session_test",
       },
     },

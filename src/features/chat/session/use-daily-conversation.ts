@@ -412,6 +412,15 @@ export function useDailyConversation({
     [initialize],
   );
 
+  // URL catch-up deliberately skips initialization. Unmount still owns the
+  // current controllers, even if the first submission advanced the epoch.
+  useEffect(() => () => {
+    epochRef.current += 1;
+    workflowControllerRef.current?.abort();
+    mutationControllerRef.current?.abort();
+    pageControllerRef.current?.abort();
+  }, []);
+
   useEffect(() => {
     if (
       conversationId &&
@@ -448,12 +457,6 @@ export function useDailyConversation({
         startInitialization(conversationId, identityGeneration, epoch);
       }
     });
-    return () => {
-      if (epochRef.current !== epoch) return;
-      workflowControllerRef.current?.abort();
-      mutationControllerRef.current?.abort();
-      pageControllerRef.current?.abort();
-    };
   }, [
     client,
     conversationId,

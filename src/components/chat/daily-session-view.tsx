@@ -35,6 +35,7 @@ import { MessageList } from "./message-list";
 export function DailySessionView({
   client,
   conversationId,
+  draftId,
   onConversationResolved,
   capabilityClient = defaultDailyCapabilityClient,
   hrClient,
@@ -42,17 +43,29 @@ export function DailySessionView({
 }: {
   client: DailySessionClient;
   conversationId?: string;
+  draftId?: string;
   onConversationResolved?(conversationId: string): void;
   capabilityClient?: DailyCapabilityClient;
   hrClient?: HrScreeningClient;
   profileClient?: Pick<AssistantClient, "getResumeProfileSession">;
 }) {
   const auth = useDailySessionAuthBridge();
+  // Accepting the first Turn promotes this draft in place. Any other navigation
+  // starts a fresh composer, including Back to the original draft URL.
+  const route = conversationId ? `conversation:${conversationId}` : `draft:${draftId ?? ""}`;
+  const [scope, setScope] = useState({ route, revision: 0, acceptedRoute: "" });
+  if (scope.route !== route) {
+    setScope({
+      route,
+      revision: scope.revision + (scope.acceptedRoute === route ? 0 : 1),
+      acceptedRoute: "",
+    });
+  }
   if (!auth.enabled) return null;
 
   return (
     <AuthenticatedDailySessionView
-      key={`${auth.identityGeneration}:${conversationId ?? "new"}`}
+      key={`${auth.identityGeneration}:${scope.revision}`}
       capabilityClient={capabilityClient}
       client={client}
       conversationId={conversationId}
@@ -60,7 +73,10 @@ export function DailySessionView({
       hrClient={hrClient}
       profileClient={profileClient}
       onAuthRequired={auth.onAuthRequired}
-      onConversationResolved={onConversationResolved}
+      onConversationResolved={id => {
+        setScope({ ...scope, acceptedRoute: `conversation:${id}` });
+        onConversationResolved?.(id);
+      }}
     />
   );
 }
