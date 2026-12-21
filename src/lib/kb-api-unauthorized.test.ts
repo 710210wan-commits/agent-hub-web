@@ -24,6 +24,22 @@ describe("kb-api 401 钩子（统一登录收口）", () => {
     vi.unstubAllGlobals();
   });
 
+  it("ignores a late 401 after a change of account", async () => {
+    mockFetchOnce(401, {error:"expired"});
+    const first = vi.fn(), second = vi.fn();
+    setKbUnauthorizedHandler(first);
+    const result = listKbDatabases();
+    setKbUnauthorizedHandler(second);
+    await expect(result).rejects.toMatchObject({kind:"unauthorized"});
+    expect(first).not.toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it.each([401, 502, 503])("keeps KB %i local without suggesting another login", async status => {
+    mockFetchOnce(status, {message:"未获取到 xiaozhi 认证 Token",details:{kbUnavailable:true}});
+    await expect(listKbDatabases()).rejects.toMatchObject({message:expect.stringMatching(/^知识库(服务)?暂不可用(，请稍后重试)?$/)});
+  });
+
   it("接口返回 401 时触发已注册的钩子", async () => {
     mockFetchOnce(401, { error: "DSI session required" });
     const handler = vi.fn();

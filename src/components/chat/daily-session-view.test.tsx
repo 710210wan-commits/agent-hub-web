@@ -167,12 +167,12 @@ function makeClient(overrides: Partial<DailySessionClient> = {}): DailySessionCl
 function makeAuthClient(
   getAuthStatus: GlobalAuthClient["getAuthStatus"] = vi
     .fn()
-    .mockResolvedValue({ enabled: true, user: userA }),
+    .mockResolvedValue({ user: userA }),
 ): GlobalAuthClient {
   return {
     getAuthStatus,
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn(),
   };
 }
@@ -321,8 +321,8 @@ describe("DailySessionView", () => {
   });
   it("does not request capability catalog without authenticated identity", async () => {
     const capabilityClient = { getCatalog: vi.fn() };
-    render(<AuthProvider client={makeAuthClient(vi.fn().mockResolvedValue({ enabled: true, user: null }))}><DailySessionView client={makeClient()} capabilityClient={capabilityClient} /></AuthProvider>);
-    await screen.findByRole("heading", { name: "完整登录后使用决策会话" });
+    render(<AuthProvider client={makeAuthClient(vi.fn().mockRejectedValue({code:"AUTH_REQUIRED"}))}><AuthStatusProbe /><DailySessionView client={makeClient()} capabilityClient={capabilityClient} /></AuthProvider>);
+    await screen.findByText("anonymous");
     expect(capabilityClient.getCatalog).not.toHaveBeenCalled();
   });
   it("shows section-specific disabled and unavailable states", async () => {
@@ -762,14 +762,14 @@ describe("DailySessionView", () => {
 
   it("aborts and clears user A before loading user B", async () => {
     const nextIdentity = deferred<{
-      enabled: true;
+
       user: typeof userB;
     }>();
     const oldSnapshot = deferred<ConversationSnapshot>();
     let oldSignal: AbortSignal | undefined;
     const getAuthStatus = vi
       .fn<GlobalAuthClient["getAuthStatus"]>()
-      .mockResolvedValueOnce({ enabled: true, user: userA })
+      .mockResolvedValueOnce({ user: userA })
       .mockReturnValueOnce(nextIdentity.promise);
     const client = makeClient({
       loadSnapshot: vi
@@ -792,7 +792,7 @@ describe("DailySessionView", () => {
     expect(screen.queryByText("用户 A 消息")).not.toBeInTheDocument();
 
     await act(async () => {
-      nextIdentity.resolve({ enabled: true, user: userB });
+      nextIdentity.resolve({ user: userB });
       await nextIdentity.promise;
     });
     expect(await screen.findByText("用户 B 消息")).toBeInTheDocument();
@@ -808,17 +808,15 @@ describe("DailySessionView", () => {
     expect(screen.queryByText("用户 A 迟到消息")).not.toBeInTheDocument();
   });
 
-  it("shows a full-login notice in demo mode without loading the snapshot", async () => {
+  it("blocks anonymous access without loading the snapshot", async () => {
     const client = makeClient();
     renderView(
       client,
-      undefined,
-      makeAuthClient(vi.fn().mockResolvedValue({ enabled: false })),
+      <AuthStatusProbe />,
+      makeAuthClient(vi.fn().mockRejectedValue({code:"AUTH_REQUIRED"})),
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "完整登录后使用决策会话" }),
-    ).toBeInTheDocument();
+    await screen.findByText("anonymous");
     expect(client.loadSnapshot).not.toHaveBeenCalled();
   });
 });

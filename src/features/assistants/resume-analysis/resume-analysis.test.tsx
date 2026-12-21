@@ -57,7 +57,7 @@ function client(overrides: Partial<AssistantClient> = {}): AssistantClient {
 function auth(node: React.ReactNode) {
   return <AuthProvider client={{
     getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: { id: "u1", displayName: "管理员" } }),
-    login: vi.fn(), loginDemo: vi.fn(), logout: vi.fn(),
+    login: vi.fn(), logout: vi.fn(),
   }}>{node}</AuthProvider>;
 }
 

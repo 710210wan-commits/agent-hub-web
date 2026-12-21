@@ -52,6 +52,23 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 describe("projects-new transport", () => {
+  it("reports native 401 for create, history and stream without retrying expired streams", async () => {
+    const onAuthRequired = vi.fn();
+    const fetchFn = vi.fn().mockResolvedValue(new Response(null, { status: 401 }));
+    const transport = createProjectsNewTransport({ apiBaseUrl: "/agent-api", fetchFn, onAuthRequired, resumeDelayMs: 1 });
+    const input = { mode: "daily" as const, content: "测试", selection: emptySelection };
+    await expect(transport.createRun(input)).rejects.toThrow();
+    await expect(transport.sessions!.listSessions()).rejects.toThrow();
+    await expect(transport.sessions!.loadSession("c")).rejects.toThrow();
+    expect(onAuthRequired).toHaveBeenCalledTimes(3);
+    fetchFn.mockResolvedValueOnce(Response.json({taskId:"t", conversationId:"c", turnId:"turn"}));
+    await transport.createRun(input);
+    const events = [];
+    for await (const event of transport.streamRun("t")) events.push(event);
+    expect(onAuthRequired).toHaveBeenCalledTimes(4);
+    expect(fetchFn).toHaveBeenCalledTimes(5);
+    expect(events).toEqual([]);
+  });
   it("posts an empty-selection task to the current backend contract", async () => {
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(
       jsonResponse({ taskId: "task-1", status: "running" }),

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatTransport } from "@/features/chat/contracts/transport";
+import { AuthBoundary } from "@/components/auth/auth-boundary";
 import { AuthProvider } from "@/providers/auth-provider";
 import { ModeProvider } from "@/providers/mode-provider";
 
@@ -64,7 +65,7 @@ const mocks = vi.hoisted(() => {
   const globalAuthClient = {
     getAuthStatus,
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn(),
   };
   return {
@@ -129,7 +130,7 @@ function renderRoute() {
   return render(
     <AuthProvider client={mocks.globalAuthClient}>
       <ModeProvider>
-        <ChatRoute />
+        <AuthBoundary><ChatRoute /></AuthBoundary>
       </ModeProvider>
     </AuthProvider>,
   );
@@ -147,8 +148,6 @@ describe("ChatRoute", () => {
     mocks.createXiaozhiTransport.mockClear();
     mocks.createDailySessionClient.mockClear();
     mocks.getAuthStatus.mockReset().mockResolvedValue({
-      enabled: true,
-      xiaozhiUrl: "http://xiaozhi.local",
       user: {
         id: "daily-user",
         displayName: "日常用户",
@@ -225,10 +224,10 @@ describe("ChatRoute", () => {
     vi.stubEnv("NEXT_PUBLIC_E2E_SCENARIOS", "1");
   });
 
-  it("renders work chat with the Xiaozhi transport", () => {
+  it("renders work chat with the Xiaozhi transport", async () => {
     renderRoute();
 
-    expect(screen.getByRole("textbox", { name: "消息" })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "消息" })).toBeInTheDocument();
     expect(mocks.createXiaozhiTransport).toHaveBeenCalledOnce();
     expect(mocks.createChatTransport).not.toHaveBeenCalled();
   });
@@ -239,6 +238,7 @@ describe("ChatRoute", () => {
 
     expect(await screen.findByRole("textbox", { name: "消息" })).toBeInTheDocument();
     expect(mocks.createChatTransport).toHaveBeenCalledOnce();
+    expect(mocks.createChatTransport).toHaveBeenCalledWith(expect.anything(), expect.any(Function));
     expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
     expect(mocks.createXiaozhiTransport).not.toHaveBeenCalled();
   });
@@ -267,7 +267,7 @@ describe("ChatRoute", () => {
     );
     expect(mocks.loadSnapshot).not.toHaveBeenCalled();
     expect(mocks.createDailySessionClient).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox", { name: "消息" })).toBeInTheDocument();
+    expect(await screen.findByRole("textbox", { name: "消息" })).toBeInTheDocument();
   });
 
   it("replaces draft URL with the newly persisted daily conversation", async () => {
@@ -277,7 +277,7 @@ describe("ChatRoute", () => {
       sessionId: "10000000-0000-4000-8000-000000000001",
     });
     renderRoute();
-    fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
       target: { value: "分析风险" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
@@ -334,7 +334,7 @@ describe("ChatRoute", () => {
     view.rerender(
       <AuthProvider client={mocks.globalAuthClient}>
         <ModeProvider>
-          <ChatRoute />
+          <AuthBoundary><ChatRoute /></AuthBoundary>
         </ModeProvider>
       </AuthProvider>,
     );
@@ -344,10 +344,10 @@ describe("ChatRoute", () => {
     expect(mocks.loadSnapshot).toHaveBeenCalledOnce();
   });
 
-  it("never lets the E2E real-backend override replace work transport", () => {
+  it("never lets the E2E real-backend override replace work transport", async () => {
     mocks.search = "mode=2&backend=real";
     renderRoute();
-
+    await screen.findByRole("textbox", { name: "消息" });
     expect(mocks.createXiaozhiTransport).toHaveBeenCalledOnce();
     expect(mocks.createProjectsNewTransport).not.toHaveBeenCalled();
   });
@@ -379,7 +379,7 @@ describe("ChatRoute", () => {
   it("replaces draft URL with the newly persisted work conversation", async () => {
     mocks.search = "mode=2&draft=nonce-1&panel=open";
     renderRoute();
-    fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
       target: { value: "生成周报" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
@@ -399,7 +399,7 @@ describe("ChatRoute", () => {
   it("keeps the active stream mounted when its new conversation reaches the URL", async () => {
     mocks.search = "mode=2&draft=nonce-live";
     const view = renderRoute();
-    fireEvent.change(screen.getByRole("textbox", { name: "消息" }), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "消息" }), {
       target: { value: "保持当前回答" },
     });
     fireEvent.click(screen.getByRole("button", { name: "发送" }));
@@ -409,7 +409,7 @@ describe("ChatRoute", () => {
     view.rerender(
       <AuthProvider client={mocks.globalAuthClient}>
         <ModeProvider>
-          <ChatRoute />
+          <AuthBoundary><ChatRoute /></AuthBoundary>
         </ModeProvider>
       </AuthProvider>,
     );

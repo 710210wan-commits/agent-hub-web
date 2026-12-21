@@ -20,7 +20,7 @@ function createClientStub(
       Object.assign(new Error("未登录"), { code: "AUTH_REQUIRED", status: 401 }),
     ),
     login: vi.fn().mockResolvedValue({ kind: "full", user: fullUser }),
-    loginDemo: vi.fn().mockResolvedValue(undefined),
+
     logout: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -78,17 +78,6 @@ describe("AuthBoundary（统一登录边界）", () => {
     );
   });
 
-  it("演示态：直接渲染业务内容", async () => {
-    const client = createClientStub({
-      getAuthStatus: vi.fn().mockResolvedValue({ enabled: false }),
-    });
-    renderBoundary(client);
-
-    await waitFor(() =>
-      expect(screen.getByText("业务内容")).toBeInTheDocument(),
-    );
-    expect(screen.queryByRole("heading", { name: "登录" })).not.toBeInTheDocument();
-  });
 
   it("已登录：直接渲染业务内容", async () => {
     const client = createClientStub({
@@ -101,12 +90,13 @@ describe("AuthBoundary（统一登录边界）", () => {
     );
   });
 
-  it("登录表单不预填部署账号或密码", async () => {
+  it("仅显示 DSI 登录表单，不预填账号或密码", async () => {
     renderBoundary(createClientStub());
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "登录" })).toBeInTheDocument(),
     );
 
+    expect(screen.queryByText(/暂不登录|演示模式/)).toBeNull();
     expect(screen.getByLabelText("用户名")).toHaveValue("");
     expect(screen.getByLabelText("密码")).toHaveValue("");
   });
@@ -178,20 +168,4 @@ describe("AuthBoundary（统一登录边界）", () => {
     expect(screen.getByLabelText("密码")).toHaveValue("");
   });
 
-  it("演示模式入口：点击后建立演示会话并放行", async () => {
-    const client = createClientStub();
-    renderBoundary(client);
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "登录" })).toBeInTheDocument(),
-    );
-
-    fireEvent.click(
-      screen.getByRole("button", { name: /暂不登录，不使用知识库/ }),
-    );
-
-    await waitFor(() =>
-      expect(screen.getByText("业务内容")).toBeInTheDocument(),
-    );
-    expect(client.loginDemo).toHaveBeenCalled();
-  });
 });

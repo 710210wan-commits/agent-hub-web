@@ -9,7 +9,6 @@ import remarkGfm from "remark-gfm";
 
 import { KbDialog } from "@/components/knowledge/kb-dialog";
 import { KbDocumentTable } from "@/components/knowledge/kb-document-table";
-import { KbAuthNotice } from "@/components/knowledge/kb-auth-notice";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
@@ -184,7 +183,6 @@ function isPendingDocument(document: KbDocument): boolean {
 }
 
 export default function KnowledgeDetailPage() {
-  // 401 分流：完整态自动 invalidate 回登录页；演示态页面内引导
   useKbAuthBridge();
   const routeParams = useParams<{ id: string }>();
   const kbId = typeof routeParams?.id === "string" ? routeParams.id : "";
@@ -196,7 +194,6 @@ export default function KnowledgeDetailPage() {
   const [documentTotal, setDocumentTotal] = useState(0);
   const [documentPage, setDocumentPage] = useState(1);
   const [loadError, setLoadError] = useState("");
-  const [needLogin, setNeedLogin] = useState(false);
   const [notice, setNotice] = useState<ActionNotice | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -301,7 +298,6 @@ export default function KnowledgeDetailPage() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        setNeedLogin(error instanceof KbApiError && error.kind === "unauthorized");
         setLoadError(kbErrorMessage(error));
         setPhase("error");
       });
@@ -1290,7 +1286,7 @@ export default function KnowledgeDetailPage() {
         ) : null}
 
         {kbId && phase === "error" ? (
-          needLogin ? <KbAuthNotice /> : <ErrorState message={loadError} />
+          <ErrorState message={loadError} />
         ) : null}
 
         {phase === "ready" && detail ? (

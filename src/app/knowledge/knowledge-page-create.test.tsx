@@ -41,7 +41,7 @@ const authenticatedClient: GlobalAuthClient = {
     user: { id: "u-1", displayName: "张三" },
   }),
   login: vi.fn(),
-  loginDemo: vi.fn(),
+
   logout: vi.fn().mockResolvedValue(undefined),
 };
 

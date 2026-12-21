@@ -30,7 +30,6 @@ import type { ConversationCapabilityCatalog } from "@/features/chat/capabilities
 import { ActivityLine } from "./activity-line";
 import { ChatEmptyState } from "./chat-empty-state";
 import { Composer } from "./composer";
-import { DailySessionAuthNotice } from "./daily-session-auth-notice";
 import { MessageList } from "./message-list";
 
 export function DailySessionView({
@@ -49,7 +48,7 @@ export function DailySessionView({
   profileClient?: Pick<AssistantClient, "getResumeProfileSession">;
 }) {
   const auth = useDailySessionAuthBridge();
-  if (!auth.enabled) return <DailySessionAuthNotice />;
+  if (!auth.enabled) return null;
 
   return (
     <AuthenticatedDailySessionView

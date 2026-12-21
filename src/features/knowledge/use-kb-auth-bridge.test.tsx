@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -48,17 +48,19 @@ function Probe() {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((next) => {
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<T>((next, fail) => {
+    reject = fail;
     resolve = next;
   });
-  return { promise, resolve };
+  return { promise, resolve, reject };
 }
 
 function createClient(getAuthStatus: GlobalAuthClient["getAuthStatus"]): GlobalAuthClient {
   return {
     getAuthStatus,
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout: vi.fn(),
   };
 }
@@ -68,13 +70,11 @@ describe("useKbAuthBridge（401 分流）", () => {
     vi.unstubAllGlobals();
   });
 
-  it("完整登录态收到 kb 401 → 自动 invalidate 回未登录态", async () => {
+  it("KB 401 后 me 确认过期才退出", async () => {
     stubFetch();
     const client = createClient(
-      vi.fn().mockResolvedValue({
-        enabled: true,
-        user: { id: "u-1", displayName: "张三" },
-      }),
+      vi.fn().mockResolvedValueOnce({ user: { id: "u-1", displayName: "张三" } })
+        .mockRejectedValueOnce({ code: "AUTH_REQUIRED" }),
     );
     render(
       <AuthProvider client={client}>
@@ -98,24 +98,22 @@ describe("useKbAuthBridge（401 分流）", () => {
     ).toBeGreaterThan(generation);
   });
 
-  it("演示态收到 kb 401 → 不踢登录态，保持 demo", async () => {
+  it.each([true, false])("coalesces KB 401 checks and stays signed in (me reachable %s)", async reachable => {
+    const me = { user: { id: "u-1", displayName: "张三" } };
+    const pending = deferred<typeof me>();
+    const check = vi.fn().mockResolvedValueOnce(me).mockReturnValueOnce(pending.promise);
+    render(<AuthProvider client={createClient(check)}><Probe /></AuthProvider>);
+    await screen.findByText("authenticated");
     stubFetch();
-    const client = createClient(vi.fn().mockResolvedValue({ enabled: false }));
-    render(
-      <AuthProvider client={client}>
-        <Probe />
-      </AuthProvider>,
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId("auth-status").textContent).toBe("demo"),
-    );
-
     fireEvent.click(screen.getByText("kb-call"));
-
-    await waitFor(() =>
-      expect(screen.getByTestId("kb-result").textContent).toBe("rejected"),
-    );
-    expect(screen.getByTestId("auth-status").textContent).toBe("demo");
+    fireEvent.click(screen.getByText("kb-call"));
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      if (reachable) pending.resolve(me);
+      else pending.reject(new Error("offline"));
+    });
+    expect(screen.getByTestId("auth-status")).toHaveTextContent("authenticated");
+    expect(check).toHaveBeenCalledTimes(2);
   });
 
   it("checking 期间收到 kb 401 → 不抢跑 invalidate，由全局恢复决定身份", async () => {

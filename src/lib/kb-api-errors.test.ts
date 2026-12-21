@@ -60,7 +60,7 @@ describe("kb-api 错误分类（新信封 { code, message, data, details }）", 
     expect(error.message).not.toContain("[config]");
   });
 
-  it("502 原因为「未获取到 xiaozhi 认证 Token」时，替换为登录引导文案", async () => {
+  it("502 原因为「未获取到 xiaozhi 认证 Token」时，只显示局部错误", async () => {
     stubJsonResponse(502, {
       code: 502,
       message:
@@ -70,7 +70,7 @@ describe("kb-api 错误分类（新信封 { code, message, data, details }）", 
     });
     const error = (await listKbDatabases().catch((e: unknown) => e)) as KbApiError;
     expect(error.kind).toBe("unavailable");
-    expect(error.message).toBe("知识库服务暂不可用，请登录后操作");
+    expect(error.message).toBe("知识库暂不可用，请稍后重试");
   });
 
   it("504 → unavailable", async () => {

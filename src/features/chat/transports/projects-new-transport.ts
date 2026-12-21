@@ -25,6 +25,7 @@ import { adaptDailySessionMessage } from "../session/daily-session-adapter";
 interface ProjectsNewTransportOptions {
   apiBaseUrl: string;
   fetchFn?: typeof fetch;
+  onAuthRequired?: () => void;
   eventSourceFactory?: EventSourceFactory;
   idFactory?: () => string;
   watchdogIdleMs?: number;
@@ -300,7 +301,11 @@ function mapConversationActivity(
 export function createProjectsNewTransport(
   options: ProjectsNewTransportOptions,
 ): ChatTransport {
-  const fetchFn = options.fetchFn ?? fetch;
+  const fetchFn: typeof fetch = async (input, init) => {
+    const response = await (options.fetchFn ?? fetch)(input, init);
+    if (response.status === 401 && !init?.signal?.aborted) options.onAuthRequired?.();
+    return response;
+  };
   const eventSourceFactory =
     options.eventSourceFactory ?? ((url: string) => new EventSource(url));
   const idFactory = options.idFactory ?? (() => crypto.randomUUID());
@@ -398,6 +403,7 @@ export function createProjectsNewTransport(
             signal: controller.signal,
           },
         );
+        if (response.status === 401) return;
         if (!response.ok) {
           throw new Error(`连接会话事件流失败: HTTP ${response.status}`);
         }

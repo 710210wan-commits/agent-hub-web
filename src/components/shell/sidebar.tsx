@@ -5,7 +5,6 @@ import {
   Bot,
   Clock3,
   DatabaseZap,
-  LogIn,
   LogOut,
   Map,
   MessageSquarePlus,
@@ -49,9 +48,6 @@ function authStatusLabel(status: AuthStatus): string {
   switch (status) {
     case "authenticated":
       return "已登录";
-    case "demo":
-      // 演示态本质是未登录，对用户直说，并指出登录的收益
-      return "登录后可用知识库";
     case "checking":
       return "登录状态确认中";
     case "error":
@@ -159,11 +155,11 @@ export function Sidebar({
           {footer.map(renderLink)}
           <div className="sidebar-user">
             <span className="sidebar-avatar">
-              {userInitials(status === "demo" ? undefined : user?.displayName)}
+              {userInitials(user?.displayName)}
             </span>
             <span className="sidebar-user-copy">
               <strong>
-                {status === "demo" ? "未登录" : (user?.displayName ?? "未登录")}
+                {user?.displayName ?? "未登录"}
               </strong>
               <small>{authStatusLabel(status)}</small>
             </span>
@@ -176,17 +172,6 @@ export function Sidebar({
                 type="button"
               >
                 <LogOut aria-hidden size={14} />
-              </button>
-            ) : null}
-            {status === "demo" ? (
-              <button
-                aria-label="去登录"
-                className="sidebar-logout"
-                onClick={() => void logout()}
-                title="去登录"
-                type="button"
-              >
-                <LogIn aria-hidden size={14} />
               </button>
             ) : null}
           </div>

@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => {
   const globalAuthClient = {
     getAuthStatus,
     login: vi.fn(),
-    loginDemo: vi.fn(),
+
     logout,
   };
   return {

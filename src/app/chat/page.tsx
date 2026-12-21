@@ -10,6 +10,7 @@ import { readPublicRuntimeConfig } from "@/config/env";
 import { parseMode } from "@/config/modes";
 import { RESUME_ANALYSIS_ID } from "@/features/assistants/resume-analysis/paths";
 import type { MockRunScenario } from "@/features/chat/fixtures/default-run";
+import { useAuth } from "@/providers/auth-provider";
 import { createChatTransport } from "@/features/chat/transports/create-transport";
 import { createDailySessionClient } from "@/features/chat/transports/daily-session-client";
 import { createMockTransport } from "@/features/chat/transports/mock-transport";
@@ -25,6 +26,7 @@ const mockScenarios = new Set<MockRunScenario>([
 
 export default function ChatRoute() {
   const router = useRouter();
+  const { invalidate } = useAuth();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
   const mode = parseMode(searchParams.get("mode"));
@@ -59,7 +61,7 @@ export default function ChatRoute() {
       if (mode === "work") return createXiaozhiTransport();
       const config = readPublicRuntimeConfig();
       if (backendOverride === "real") {
-        return createProjectsNewTransport({ apiBaseUrl: config.apiBaseUrl });
+        return createProjectsNewTransport({ apiBaseUrl: config.apiBaseUrl, onAuthRequired: invalidate });
       }
       if (requestedMockScenario) {
         const delayMs = Number.isFinite(requestedDelay)
@@ -70,9 +72,9 @@ export default function ChatRoute() {
           delayMs,
         });
       }
-      return createChatTransport(config);
+      return createChatTransport(config, invalidate);
     },
-    [backendOverride, mode, requestedDelay, requestedMockScenario],
+    [backendOverride, invalidate, mode, requestedDelay, requestedMockScenario],
   );
   const dailySessionClient = useMemo(
     () => (useAssistantDaily ? createDailySessionClient() : undefined),

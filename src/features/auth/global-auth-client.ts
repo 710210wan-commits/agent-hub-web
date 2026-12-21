@@ -1,14 +1,6 @@
 import { z, type ZodType } from "zod";
 
-/**
- * 全局统一登录客户端（AuthProvider 专用）。
- *
- * 与 chat 的 daily-session-client 的区别：
- * - login 不做"kbUnavailable 时二次 xiaozhi-login 升级"：DSI_KB_ENABLED=false 或
- *   演示登录（mode:"sms"）会建立基础会话，这里如实返回 demo，由 AuthProvider 进入演示态。
- * - xiaozhiUrl 允许空串：DSI 在未配置 XIAOZHI_API_BASE 时返回 ""（无 xiaozhi 环境的
- *   演示部署是合法场景，不能按 INVALID_RESPONSE 误判为 error）。
- */
+
 
 export interface GlobalAuthUser {
   id: string;
@@ -16,21 +8,12 @@ export interface GlobalAuthUser {
   sessionExpiresAt?: string;
 }
 
-export type GlobalAuthStatusResult =
-  | { enabled: true; user: GlobalAuthUser }
-  | { enabled: false };
-
-export type GlobalAuthLoginResult =
-  | { kind: "full"; user: GlobalAuthUser }
-  | { kind: "demo" };
-
 export interface GlobalAuthClient {
-  getAuthStatus(signal?: AbortSignal): Promise<GlobalAuthStatusResult>;
+  getAuthStatus(signal?: AbortSignal): Promise<{ user: GlobalAuthUser }>;
   login(
     input: { username: string; password: string },
     signal?: AbortSignal,
-  ): Promise<GlobalAuthLoginResult>;
-  loginDemo(signal?: AbortSignal): Promise<void>;
+  ): Promise<{ user: GlobalAuthUser }>;
   logout(signal?: AbortSignal): Promise<void>;
 }
 
@@ -57,19 +40,11 @@ const UserSchema = z.object({
   sessionExpiresAt: timestamp.optional(),
 });
 
-const AuthStatusSchema = z.discriminatedUnion("enabled", [
-  z.object({ enabled: z.literal(false), xiaozhiUrl: z.string() }),
-  z.object({
-    enabled: z.literal(true),
-    xiaozhiUrl: z.string(),
-    user: UserSchema,
-  }),
-]);
+const AuthStatusSchema = z.object({ user: UserSchema });
 
 const LoginResponseSchema = z.object({
   success: z.literal(true),
   user: UserSchema,
-  kbUnavailable: z.literal(true).optional(),
 });
 
 const LogoutResponseSchema = z.object({ ok: z.literal(true) });
@@ -95,6 +70,7 @@ export function createGlobalAuthClient(
       response = await fetchFn(`${apiBaseUrl}${path}`, {
         ...init,
         credentials: "same-origin",
+        cache: "no-store",
         headers: {
           accept: "application/json",
           ...(init.body
@@ -130,49 +106,18 @@ export function createGlobalAuthClient(
     return parsed.data;
   }
 
-  async function getAuthStatus(
-    signal?: AbortSignal,
-  ): Promise<GlobalAuthStatusResult> {
-    const status = await request("/auth/xiaozhi-status", AuthStatusSchema, {
-      method: "GET",
-      signal,
-    });
-    return status.enabled
-      ? { enabled: true, user: status.user }
-      : { enabled: false };
-  }
-
   return {
-    getAuthStatus,
-
-    async login(input, signal) {
-      await request("/auth/login", LoginResponseSchema, {
-        method: "POST",
-        body: JSON.stringify({
-          username: input.username,
-          password: input.password,
-        }),
-        signal,
-      });
-      // 登录后探测会话类型：完整（含 xiaozhi token）或基础（演示/降级）
-      const status = await getAuthStatus(signal);
-      return status.enabled
-        ? { kind: "full", user: status.user }
-        : { kind: "demo" };
+    getAuthStatus(signal) {
+      return request("/auth/me", AuthStatusSchema, { method: "GET", signal });
     },
 
-    async loginDemo(signal) {
-      // mode:"sms" 让 DSI 跳过 xiaozhi 校验，直接建立基础会话（演示/无环境开发用）。
-      // 用户名仅用于展示，不参与任何鉴权。
-      await request("/auth/login", LoginResponseSchema, {
+    async login({ username, password }, signal) {
+      const { user } = await request("/auth/login", LoginResponseSchema, {
         method: "POST",
-        body: JSON.stringify({
-          username: "demo",
-          password: "demo",
-          mode: "sms",
-        }),
+        body: JSON.stringify({ username, password }),
         signal,
       });
+      return { user };
     },
 
     async logout(signal) {
@@ -202,13 +147,9 @@ function normalizeSameOriginBase(raw: string): string {
 }
 
 function mapHttpError(status: number, payload: unknown): GlobalAuthClientError {
-  // DSI 错误体为 { error: string }（如登录失败"账号或授权无效"），优先透出
-  const upstreamMessage =
-    payload &&
-    typeof payload === "object" &&
-    typeof (payload as { error?: unknown }).error === "string"
-      ? ((payload as { error: string }).error as string)
-      : undefined;
+  const error = payload as { error?: unknown; message?: unknown } | null;
+  const upstreamMessage = status < 500 && typeof error?.message === "string" ? error.message
+    : status < 500 && typeof error?.error === "string" ? error.error : undefined;
   const withMessage = (code: string, fallback: string) =>
     new GlobalAuthClientError({
       status,
@@ -220,6 +161,8 @@ function mapHttpError(status: number, payload: unknown): GlobalAuthClientError {
       return withMessage("INVALID_REQUEST", "请求无效，请检查输入");
     case 401:
       return withMessage("AUTH_REQUIRED", "登录状态已失效，请重新登录");
+    case 429:
+      return withMessage("LOGIN_RATE_LIMITED", "尝试过于频繁，请稍后重试");
     case 403:
       return withMessage(
         "ORIGIN_REJECTED",

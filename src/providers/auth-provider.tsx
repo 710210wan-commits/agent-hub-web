@@ -17,21 +17,9 @@ import {
   type GlobalAuthUser,
 } from "@/features/auth/global-auth-client";
 
-/**
- * 全局统一登录态（设计：《Agent Hub 统一登录态与知识库桥接设计》）。
- *
- * 状态机：
- * - checking      挂载/操作中，等待 DSI 会话探测结果
- * - anonymous     无有效会话 → AuthBoundary 只渲染登录页
- * - demo          演示态：基础会话（无 xiaozhi token）；受保护MCP不请求，
- *                 知识库与对话页由页面内引导提示（后端 requireVerifiedDsiSession 硬约束）
- * - authenticated 完整态：已验证的 xiaozhi 会话
- * - error         服务不可达等可重试错误
- */
 export type AuthStatus =
   | "checking"
   | "anonymous"
-  | "demo"
   | "authenticated"
   | "error";
 
@@ -44,7 +32,7 @@ export interface AuthContextValue {
   /** 登录/退出/失效/换身份时递增，供各页面重置本地状态 */
   identityGeneration: number;
   login(username: string, password: string): Promise<void>;
-  loginDemo(): Promise<void>;
+  recheckSession(): Promise<void>;
   logout(): Promise<void>;
   retry(): void;
   invalidate(): void;
@@ -57,12 +45,6 @@ interface AuthState {
   user?: GlobalAuthUser;
   errorMessage?: string;
 }
-
-/** 演示态下的占位用户（基础会话没有 xiaozhi 档案，仅用于侧栏展示） */
-const DEMO_USER: GlobalAuthUser = {
-  id: "demo",
-  displayName: "演示模式",
-};
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -82,7 +64,12 @@ export function AuthProvider({
   const abortRef = useRef<AbortController | null>(null);
   const lastIdentityRef = useRef<string | null>(null);
 
+  const sessionRef = useRef<GlobalAuthUser | null>(null);
+  const checkRef = useRef<Promise<void> | null>(null);
+
   const beginOperation = useCallback(() => {
+    sessionRef.current = null;
+    checkRef.current = null;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -98,34 +85,26 @@ export function AuthProvider({
     [],
   );
 
-  const applyIdentity = useCallback((user: GlobalAuthUser, demo: boolean) => {
-    const identity = demo ? DEMO_USER.id : user.id;
+  const applyIdentity = useCallback((user: GlobalAuthUser) => {
+    sessionRef.current = user;
+    const identity = user.id;
+    if (lastIdentityRef.current && lastIdentityRef.current !== identity) clearSessionCache();
     if (lastIdentityRef.current !== identity) {
       setIdentityGeneration((value) => value + 1);
     }
     lastIdentityRef.current = identity;
-    setState(
-      demo
-        ? { status: "demo", user: DEMO_USER }
-        : { status: "authenticated", user },
-    );
+    setState({ status: "authenticated", user });
   }, []);
 
   const clearConfirmedIdentity = useCallback((errorMessage?: string) => {
+    clearSessionCache();
     if (lastIdentityRef.current !== null) {
       setIdentityGeneration((value) => value + 1);
     }
+    sessionRef.current = null;
     lastIdentityRef.current = null;
     setState({ status: "anonymous", errorMessage });
   }, []);
-
-  const applyStatusResult = useCallback(
-    (result: { enabled: boolean; user?: GlobalAuthUser }) => {
-      if (result.enabled && result.user) applyIdentity(result.user, false);
-      else applyIdentity(DEMO_USER, true);
-    },
-    [applyIdentity],
-  );
 
   const restore = useCallback(async () => {
     const { controller, operation } = beginOperation();
@@ -133,47 +112,7 @@ export function AuthProvider({
     try {
       const result = await client.getAuthStatus(controller.signal);
       if (!isCurrent(operation, controller.signal)) return;
-      applyStatusResult(result);
-    } catch (error) {
-      if (!isCurrent(operation, controller.signal)) return;
-      if (isAuthRequired(error)) {
-        clearConfirmedIdentity();
-        return;
-      }
-      setState({
-        status: "error",
-        errorMessage: safeError(error, "无法连接登录服务，请稍后重试"),
-      });
-    }
-  }, [applyStatusResult, beginOperation, clearConfirmedIdentity, client, isCurrent]);
-
-  const login = useCallback(
-    async (username: string, password: string) => {
-      const { controller, operation } = beginOperation();
-      setState({ status: "checking" });
-      try {
-        const result = await client.login(
-          { username, password },
-          controller.signal,
-        );
-        if (!isCurrent(operation, controller.signal)) return;
-        if (result.kind === "full") applyIdentity(result.user, false);
-        else applyIdentity(DEMO_USER, true);
-      } catch (error) {
-        if (!isCurrent(operation, controller.signal)) return;
-        clearConfirmedIdentity(safeError(error, "登录失败，请稍后重试"));
-      }
-    },
-    [applyIdentity, beginOperation, clearConfirmedIdentity, client, isCurrent],
-  );
-
-  const loginDemo = useCallback(async () => {
-    const { controller, operation } = beginOperation();
-    setState({ status: "checking" });
-    try {
-      await client.loginDemo(controller.signal);
-      if (!isCurrent(operation, controller.signal)) return;
-      applyIdentity(DEMO_USER, true);
+      applyIdentity(result.user);
     } catch (error) {
       if (!isCurrent(operation, controller.signal)) return;
       if (isAuthRequired(error)) {
@@ -187,6 +126,26 @@ export function AuthProvider({
     }
   }, [applyIdentity, beginOperation, clearConfirmedIdentity, client, isCurrent]);
 
+  const login = useCallback(
+    async (username: string, password: string) => {
+      const { controller, operation } = beginOperation();
+      setState({ status: "checking" });
+      try {
+        const result = await client.login(
+          { username, password },
+          controller.signal,
+        );
+        if (!isCurrent(operation, controller.signal)) return;
+        applyIdentity(result.user);
+        announceSessionChange();
+      } catch (error) {
+        if (!isCurrent(operation, controller.signal)) return;
+        clearConfirmedIdentity(safeError(error, "登录失败，请稍后重试"));
+      }
+    },
+    [applyIdentity, beginOperation, clearConfirmedIdentity, client, isCurrent],
+  );
+
   const logout = useCallback(async () => {
     const { controller, operation } = beginOperation();
     setState({ status: "checking" });
@@ -194,6 +153,7 @@ export function AuthProvider({
       await client.logout(controller.signal);
       if (!isCurrent(operation, controller.signal)) return;
       clearConfirmedIdentity();
+      announceSessionChange();
     } catch (error) {
       if (!isCurrent(operation, controller.signal)) return;
       setState({
@@ -208,10 +168,45 @@ export function AuthProvider({
   }, [restore]);
 
   const invalidate = useCallback(() => {
+    // Requests retain the identity that issued them, even across a new login.
+    if (!state.user || sessionRef.current !== state.user) return;
     abortRef.current?.abort();
     operationRef.current += 1;
     clearConfirmedIdentity();
-  }, [clearConfirmedIdentity]);
+  }, [clearConfirmedIdentity, state.user]);
+
+  const recheckSession = useCallback(async () => {
+    if (!state.user || sessionRef.current !== state.user) return;
+    if (checkRef.current) return checkRef.current;
+    const operation = operationRef.current;
+    const signal = abortRef.current!.signal;
+    const check = client.getAuthStatus(signal).then(({ user }) => {
+      if (isCurrent(operation, signal) && user.id !== state.user?.id) applyIdentity(user);
+    }).catch((error: unknown) => {
+      if (isCurrent(operation, signal) && isAuthRequired(error)) invalidate();
+    }).finally(() => {
+      if (isCurrent(operation, signal)) checkRef.current = null;
+    });
+    checkRef.current = check;
+    return check;
+  }, [applyIdentity, client, invalidate, isCurrent, state.user]);
+
+  useEffect(() => {
+    const onChange = (event: StorageEvent) => {
+      if (event.key !== sessionKey) return;
+      clearSessionCache();
+      void restore();
+    };
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void restore();
+    };
+    window.addEventListener("storage", onChange);
+    window.addEventListener("pageshow", onShow);
+    return () => {
+      window.removeEventListener("storage", onChange);
+      window.removeEventListener("pageshow", onShow);
+    };
+  }, [restore]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -221,7 +216,7 @@ export function AuthProvider({
       .getAuthStatus(controller.signal)
       .then((result) => {
         if (!isCurrent(operation, controller.signal)) return;
-        applyStatusResult(result);
+        applyIdentity(result.user);
       })
       .catch((error: unknown) => {
         if (!isCurrent(operation, controller.signal)) return;
@@ -240,7 +235,7 @@ export function AuthProvider({
       abortRef.current?.abort();
     };
   }, [
-    applyStatusResult,
+    applyIdentity,
     beginOperation,
     clearConfirmedIdentity,
     client,
@@ -252,13 +247,13 @@ export function AuthProvider({
       ...state,
       identityGeneration,
       login,
-      loginDemo,
+      recheckSession,
       logout,
       retry,
       invalidate,
       getRequestHeaders: () => ({}),
     }),
-    [identityGeneration, invalidate, login, loginDemo, logout, retry, state],
+    [identityGeneration, invalidate, login, recheckSession, logout, retry, state],
   );
 
   return (
@@ -283,4 +278,22 @@ function isAuthRequired(error: unknown): boolean {
 
 function safeError(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
+}
+
+const sessionKey = "dsi:session-change";
+function announceSessionChange() {
+  try {
+    localStorage.setItem(sessionKey, String(Date.now()));
+  } catch {
+    // Storage is optional. The server cookie remains authoritative.
+  }
+}
+
+function clearSessionCache() {
+  try {
+    for (const key of ["agent-hub:skill-route:daily", "agent-hub:skill-route:work",
+      "skill-creator-safe-progress", "agent-loop-session-id"]) sessionStorage.removeItem(key);
+  } catch {
+    // A browser may disable storage.
+  }
 }

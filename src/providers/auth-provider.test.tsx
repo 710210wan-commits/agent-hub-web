@@ -15,9 +15,8 @@ function createClientStub(
   overrides: Partial<GlobalAuthClient> = {},
 ): GlobalAuthClient {
   return {
-    getAuthStatus: vi.fn().mockResolvedValue({ enabled: false }),
-    login: vi.fn().mockResolvedValue({ kind: "full", user: fullUser }),
-    loginDemo: vi.fn().mockResolvedValue(undefined),
+    getAuthStatus: vi.fn().mockRejectedValue({code:"AUTH_REQUIRED"}),
+    login: vi.fn().mockResolvedValue({ user: fullUser }),
     logout: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
@@ -33,9 +32,6 @@ function Probe() {
       <span data-testid="error">{auth.errorMessage ?? ""}</span>
       <button type="button" onClick={() => void auth.login("u", "p")}>
         login
-      </button>
-      <button type="button" onClick={() => void auth.loginDemo()}>
-        demo
       </button>
       <button type="button" onClick={() => void auth.logout()}>
         logout
@@ -59,9 +55,9 @@ function renderWithClient(client: GlobalAuthClient) {
 }
 
 describe("AuthProvider（全局登录态）", () => {
-  it("挂载时恢复完整登录态：enabled:true → authenticated + 真实用户", async () => {
+  it("挂载时恢复完整登录态：me → authenticated + 真实用户", async () => {
     const client = createClientStub({
-      getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: fullUser }),
+      getAuthStatus: vi.fn().mockResolvedValue({ user: fullUser }),
     });
     renderWithClient(client);
 
@@ -72,13 +68,19 @@ describe("AuthProvider（全局登录态）", () => {
     expect(screen.getByTestId("user").textContent).toBe("张三");
   });
 
-  it("挂载时恢复演示态：enabled:false（基础会话）→ demo", async () => {
-    renderWithClient(createClientStub());
-
-    await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
-    );
+  it("clears only identity scoped routes and progress on logout", async () => {
+    sessionStorage.setItem("agent-hub:skill-route:daily", "/skills/private");
+    sessionStorage.setItem("skill-creator-safe-progress", "private");
+    sessionStorage.setItem("unrelated", "preserved");
+    renderWithClient(createClientStub({getAuthStatus:vi.fn().mockResolvedValue({user:fullUser})}));
+    await screen.findByText("张三");
+    await act(async () => screen.getByText("logout").click());
+    expect(sessionStorage.getItem("agent-hub:skill-route:daily")).toBeNull();
+    expect(sessionStorage.getItem("skill-creator-safe-progress")).toBeNull();
+    expect(sessionStorage.getItem("unrelated")).toBe("preserved");
+    sessionStorage.removeItem("unrelated");
   });
+
 
   it("挂载时未登录：401/AUTH_REQUIRED → anonymous，而不是 error", async () => {
     const client = createClientStub({
@@ -100,7 +102,7 @@ describe("AuthProvider（全局登录态）", () => {
     const getAuthStatus = vi
       .fn()
       .mockRejectedValueOnce(Object.assign(new Error("网络请求失败"), { code: "NETWORK_ERROR" }))
-      .mockResolvedValueOnce({ enabled: true, user: fullUser });
+      .mockResolvedValueOnce({ user: fullUser });
     renderWithClient(createClientStub({ getAuthStatus }));
 
     await waitFor(() =>
@@ -120,7 +122,7 @@ describe("AuthProvider（全局登录态）", () => {
     const client = createClientStub();
     renderWithClient(client);
     await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
+      expect(screen.getByTestId("status").textContent).toBe("anonymous"),
     );
 
     await act(async () => {
@@ -136,23 +138,6 @@ describe("AuthProvider（全局登录态）", () => {
     );
   });
 
-  it("login 返回演示会话（xiaozhi 不可用）→ demo，不报错", async () => {
-    const client = createClientStub({
-      login: vi.fn().mockResolvedValue({ kind: "demo" }),
-    });
-    renderWithClient(client);
-    await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
-    );
-
-    await act(async () => {
-      screen.getByText("login").click();
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
-    );
-    expect(screen.getByTestId("error").textContent).toBe("");
-  });
 
   it("login 失败（账号错误）→ anonymous + 错误文案", async () => {
     const client = createClientStub({
@@ -164,7 +149,7 @@ describe("AuthProvider（全局登录态）", () => {
     });
     renderWithClient(client);
     await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
+      expect(screen.getByTestId("status").textContent).toBe("anonymous"),
     );
 
     await act(async () => {
@@ -176,31 +161,10 @@ describe("AuthProvider（全局登录态）", () => {
     expect(screen.getByTestId("error").textContent).toContain("账号或授权无效");
   });
 
-  it("loginDemo → demo 态", async () => {
-    const client = createClientStub({
-      getAuthStatus: vi
-        .fn()
-        .mockRejectedValue(
-          Object.assign(new Error("未登录"), { code: "AUTH_REQUIRED", status: 401 }),
-        ),
-    });
-    renderWithClient(client);
-    await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("anonymous"),
-    );
-
-    await act(async () => {
-      screen.getByText("demo").click();
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
-    );
-    expect(client.loginDemo).toHaveBeenCalled();
-  });
 
   it("logout → anonymous，且 identityGeneration 递增", async () => {
     const client = createClientStub({
-      getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: fullUser }),
+      getAuthStatus: vi.fn().mockResolvedValue({ user: fullUser }),
     });
     renderWithClient(client);
     await waitFor(() =>
@@ -221,7 +185,7 @@ describe("AuthProvider（全局登录态）", () => {
 
   it("invalidate（业务接口 401）→ anonymous + generation 递增，不发请求", async () => {
     const client = createClientStub({
-      getAuthStatus: vi.fn().mockResolvedValue({ enabled: true, user: fullUser }),
+      getAuthStatus: vi.fn().mockResolvedValue({ user: fullUser }),
     });
     renderWithClient(client);
     await waitFor(() =>
@@ -245,7 +209,7 @@ describe("AuthProvider（全局登录态）", () => {
   });
 
   it("并发竞态：login 进行中触发 logout，最终以后发起的 logout 为准", async () => {
-    let resolveLogin!: (value: { kind: "full"; user: typeof fullUser }) => void;
+    let resolveLogin!: (value: { user: typeof fullUser }) => void;
     const client = createClientStub({
       login: vi.fn().mockImplementation(
         () =>
@@ -256,7 +220,7 @@ describe("AuthProvider（全局登录态）", () => {
     });
     renderWithClient(client);
     await waitFor(() =>
-      expect(screen.getByTestId("status").textContent).toBe("demo"),
+      expect(screen.getByTestId("status").textContent).toBe("anonymous"),
     );
 
     act(() => {
@@ -267,7 +231,7 @@ describe("AuthProvider（全局登录态）", () => {
     });
     // login 迟到返回，不应覆盖 logout 的结果
     await act(async () => {
-      resolveLogin({ kind: "full", user: fullUser });
+      resolveLogin({ user: fullUser });
     });
     await waitFor(() =>
       expect(screen.getByTestId("status").textContent).toBe("anonymous"),
@@ -277,7 +241,7 @@ describe("AuthProvider（全局登录态）", () => {
   it("同一用户重复恢复不递增 generation；换用户递增", async () => {
     const getAuthStatus = vi
       .fn()
-      .mockResolvedValue({ enabled: true, user: fullUser });
+      .mockResolvedValue({ user: fullUser });
     const client = createClientStub({ getAuthStatus });
     renderWithClient(client);
     await waitFor(() =>
@@ -306,6 +270,23 @@ describe("AuthProvider（全局登录态）", () => {
     expect(Number(screen.getByTestId("generation").textContent)).toBeGreaterThan(
       first,
     );
+  });
+
+  it("ignores a delayed 401 from a previous login", async () => {
+    let expire!: () => void;
+    function Observer() {
+      const { invalidate } = useAuth();
+      return <button onClick={() => { expire = invalidate; }}>capture</button>;
+    }
+    const client = createClientStub({ getAuthStatus: vi.fn().mockResolvedValue({ user: fullUser }),
+      login: vi.fn().mockResolvedValue({ user: { id: "u-2", displayName: "李四" } }) });
+    render(<AuthProvider client={client}><Probe /><Observer /></AuthProvider>);
+    await screen.findByText("张三");
+    screen.getByText("capture").click();
+    await act(async () => screen.getByText("login").click());
+    await screen.findByText("李四");
+    act(() => expire());
+    expect(screen.getByTestId("status")).toHaveTextContent("authenticated");
   });
 
   it("useAuth 在 AuthProvider 外使用抛错", () => {

@@ -14,7 +14,6 @@ import { useDailySessionAuthBridge } from "@/features/chat/session/use-daily-ses
 import type { DailySessionClient } from "@/features/chat/transports/daily-session-client";
 import type { ConversationMetadata } from "@/features/chat/transports/daily-session-contract";
 
-import { DailySessionAuthNotice } from "./daily-session-auth-notice";
 
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
   year: "numeric",
@@ -27,7 +26,7 @@ const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
 
 export function DailySessionHistory({ client }: { client: DailySessionClient }) {
   const auth = useDailySessionAuthBridge();
-  if (!auth.enabled) return <DailySessionAuthNotice />;
+  if (!auth.enabled) return null;
 
   return (
     <AuthenticatedDailySessionHistory

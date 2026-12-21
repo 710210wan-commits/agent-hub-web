@@ -15,10 +15,8 @@ export async function installGlobalAuthFixture(page: Page): Promise<void> {
   await page.route("**/agent-api/api/kb/databases", async (route) => {
     await json(route, { success: true, databases: [] });
   });
-  await page.route("**/agent-api/auth/xiaozhi-status", async (route) => {
+  await page.route("**/agent-api/auth/me", async (route) => {
     await json(route, {
-      enabled: true,
-      xiaozhiUrl: "http://xiaozhi.test",
       user: {
         id: "playwright-operator",
         displayName: "Playwright Operator",
