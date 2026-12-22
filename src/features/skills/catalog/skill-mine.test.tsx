@@ -6,6 +6,9 @@ import { ModeProvider } from "@/providers/mode-provider";
 
 import { SkillMine } from "./skill-mine";
 
+const auth = { user:{id:"u",capabilities:[] as string[]},identityGeneration:1,invalidate:vi.fn() };
+vi.mock("@/providers/auth-provider",()=>({useAuth:()=>auth}));
+
 let mockMode = "daily";
 vi.mock("next/navigation", () => ({
   usePathname: () => "/skills/mine",
@@ -18,7 +21,49 @@ function clientStub(query: ReturnType<typeof vi.fn>, mutate = vi.fn()): SkillMar
 }
 
 describe("SkillMine", () => {
+
+  it("does not request drafts or show creation actions to members", async () => {
+    auth.user.capabilities = ["skill.use"];
+    const query = vi.fn(async () => ({items:[]}));
+    render(<ModeProvider><SkillMine client={clientStub(query)} /></ModeProvider>);
+    expect(await screen.findByText("已安装/启用")).toBeVisible();
+    expect(query.mock.calls).toHaveLength(1);
+    expect(screen.queryByText("Creator")).toBeNull();
+    expect(screen.queryByText("审核")).toBeNull();
+    expect(screen.queryByText("我创建")).toBeNull();
+  });
+
+  it("keeps the catalog for a developer when drafts return 403", async () => {
+    auth.user.capabilities = ["skill.use","skill.create"];
+    const query = vi.fn(async ({operation}) => {
+      if(operation === "listDrafts") throw {status:403};
+      return {items:[]};
+    });
+    render(<ModeProvider><SkillMine client={clientStub(query)} /></ModeProvider>);
+    expect(await screen.findByText("已安装/启用")).toBeVisible();
+    expect(screen.queryByText("发布管理")).toBeNull();
+    expect(screen.getByText("暂时没有草稿访问权限。")).toBeVisible();
+    expect(auth.invalidate).not.toHaveBeenCalled();
+  });
+
+  it("ignores late responses from the last identity and invalidates only a current 401", async () => {
+    let rejectOld!: (error: unknown) => void;
+    const pending = new Promise((_,reject) => {rejectOld=reject;});
+    const query=vi.fn(async ({operation})=>operation==="listDrafts"?pending:{items:[]});
+    const client=clientStub(query);
+    const view=render(<ModeProvider><SkillMine client={client} /></ModeProvider>);
+    auth.identityGeneration++;
+    auth.user.capabilities=["skill.use"];
+    view.rerender(<ModeProvider><SkillMine client={client} /></ModeProvider>);
+    rejectOld({status:401});
+    expect(await screen.findByText("已安装/启用")).toBeVisible();
+    expect(auth.invalidate).not.toHaveBeenCalled();
+    view.rerender(<ModeProvider><SkillMine client={clientStub(vi.fn().mockRejectedValue({status:401}))} /></ModeProvider>);
+    await waitFor(()=>expect(auth.invalidate).toHaveBeenCalledOnce());
+  });
   beforeEach(() => {
+    auth.invalidate.mockClear();
+    auth.user.capabilities=["skill.use","skill.create","skill.review","skill.publish"];
     mockMode = "daily";
   });
 

@@ -3,8 +3,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { chromium } from "@playwright/test";
-import { installGlobalAuthFixture } from "../e2e/fixtures/global-auth";
+import { chromium, type APIRequestContext, type BrowserContext } from "@playwright/test";
 
 interface ManagedProcess {
   child: ChildProcess;
@@ -24,13 +23,19 @@ const frontendRoot = process.cwd();
 const processes: ManagedProcess[] = [];
 
 async function main(): Promise<void> {
+  const username = process.env.SKILL_MARKET_PARALLEL_USERNAME;
+  const password = process.env.SKILL_MARKET_PARALLEL_PASSWORD;
+  if (!username || !password) throw new Error("Set SKILL_MARKET_PARALLEL_USERNAME and SKILL_MARKET_PARALLEL_PASSWORD for the isolated DSI backend.");
   await requireBuild(path.join(dsiRoot, "api", "dist", "index.js"), "DSI API");
   await requireBuild(path.join(dsiRoot, "dist", "server.js"), "legacy frontend server");
   await requireBuild(path.join(dsiRoot, ".next", "BUILD_ID"), "legacy frontend");
   await requireBuild(path.join(frontendRoot, ".next", "BUILD_ID"), "new frontend");
 
+  const browser = await chromium.launch({ channel: "chrome" });
+  const context = await browser.newContext();
+  let signedIn = false;
   try {
-    const backend = startBackend();
+    startBackend();
     let legacy = startLegacy();
     const frontend = startFrontend();
     await Promise.all([
@@ -39,21 +44,27 @@ async function main(): Promise<void> {
       waitFor(`${frontendOrigin}/skills?mode=1`, "new frontend"),
     ]);
 
-    const initialLegacyCatalog = await catalog(`${legacyOrigin}/api/skill-market/catalog`);
-    const initialFrontendCatalog = await catalog(`${frontendOrigin}/api/skill-market/catalog?mode=daily`);
+    // The three loopback origins share a host. Exercise both BFFs with one real DSI login.
+    const login = await context.request.post(`${backendOrigin}/auth/login`, {
+      data: { username, password }, headers: { origin: backendOrigin }, maxRedirects: 0,
+    });
+    assert.equal(login.status(), 200, "Isolated DSI login failed");
+    signedIn = true;
+    const initialLegacyCatalog = await catalog(context.request, `${legacyOrigin}/api/skill-market/catalog`);
+    const initialFrontendCatalog = await catalog(context.request, `${frontendOrigin}/api/skill-market/catalog?mode=daily`);
     assert.deepEqual(catalogIdentity(initialFrontendCatalog), catalogIdentity(initialLegacyCatalog));
-    const networkEvidence = await verifyFrontendNetworkBoundaries();
+    const networkEvidence = await verifyFrontendNetworkBoundaries(context);
 
     await stop(legacy);
     processes.splice(processes.indexOf(legacy), 1);
-    const afterLegacyStop = await catalog(`${frontendOrigin}/api/skill-market/catalog?mode=daily`);
+    const afterLegacyStop = await catalog(context.request, `${frontendOrigin}/api/skill-market/catalog?mode=daily`);
     assert.deepEqual(catalogIdentity(afterLegacyStop), catalogIdentity(initialFrontendCatalog));
 
     legacy = startLegacy();
     await waitFor(`${legacyOrigin}/`, "restarted legacy frontend");
     await stop(frontend);
     processes.splice(processes.indexOf(frontend), 1);
-    const afterFrontendStop = await catalog(`${legacyOrigin}/api/skill-market/catalog`);
+    const afterFrontendStop = await catalog(context.request, `${legacyOrigin}/api/skill-market/catalog`);
     assert.deepEqual(catalogIdentity(afterFrontendStop), catalogIdentity(initialLegacyCatalog));
 
     const evidence = {
@@ -86,15 +97,25 @@ async function main(): Promise<void> {
       await writeFile(absolute, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
     }
     console.log(JSON.stringify(evidence, null, 2));
-    void backend;
   } finally {
-    await Promise.allSettled([...processes].reverse().map(stop));
+    try {
+      if (signedIn) {
+        const logout = await context.request.post(`${backendOrigin}/auth/logout`, {
+          headers: { origin: backendOrigin }, maxRedirects: 0,
+        });
+        assert.equal(logout.status(), 200, "Isolated DSI logout failed");
+      }
+    } finally {
+      await Promise.allSettled([browser.close(), ...[...processes].reverse().map(stop)]);
+    }
   }
 }
 
 function startBackend(): ManagedProcess {
   return start("backend", process.execPath, ["dist/index.js"], path.join(dsiRoot, "api"), {
     API_HOST: "127.0.0.1",
+    DSI_SESSION_COOKIE_SECURE: "false",
+    DSI_SESSION_COOKIE_PATH: "/",
     API_PORT: String(backendPort),
     NODE_ENV: "production",
     SKILL_MARKET_GATEWAY_HMAC_SECRET: sharedSecret,
@@ -109,10 +130,6 @@ function startLegacy(): ManagedProcess {
     NODE_ENV: "production",
     PORT: String(legacyPort),
     SKILL_MARKET_GATEWAY_HMAC_SECRET: sharedSecret,
-    SKILL_MARKET_GATEWAY_MANAGED_SCENARIOS: "daily",
-    SKILL_MARKET_GATEWAY_PERMISSIONS: "",
-    SKILL_MARKET_GATEWAY_PRINCIPAL_ID: "k07-parallel-operator",
-    SKILL_MARKET_GATEWAY_PRINCIPAL_ROLES: "author,reviewer,admin,scenario_admin",
   });
 }
 
@@ -129,16 +146,15 @@ function startFrontend(): ManagedProcess {
     SKILL_MARKET_BFF_TIMEOUT_MS: "30000",
     SKILL_MARKET_DAILY_ORIGIN: backendOrigin,
     SKILL_MARKET_GATEWAY_HMAC_SECRET: sharedSecret,
-    SKILL_MARKET_PRINCIPAL_ID: "k07-parallel-operator",
-    SKILL_MARKET_PRINCIPAL_MANAGED_SCENARIOS: "daily",
-    SKILL_MARKET_PRINCIPAL_PERMISSIONS: "",
-    SKILL_MARKET_PRINCIPAL_ROLES: "author,reviewer,admin,scenario_admin",
   });
 }
 
 function start(label: string, command: string, args: string[], cwd: string, environment: NodeJS.ProcessEnv): ManagedProcess {
   const logs: string[] = [];
-  const child = spawn(command, args, { cwd, env: { ...process.env, ...environment }, stdio: ["ignore", "pipe", "pipe"] });
+  const env = { ...process.env, ...environment };
+  delete env.SKILL_MARKET_PARALLEL_USERNAME;
+  delete env.SKILL_MARKET_PARALLEL_PASSWORD;
+  const child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [child.stdout, child.stderr]) {
     stream?.on("data", (chunk: Buffer) => {
       logs.push(chunk.toString());
@@ -175,11 +191,9 @@ async function waitFor(url: string, label: string): Promise<void> {
   throw new Error(`${label} did not become ready at ${url}.\n${logs}`);
 }
 
-async function catalog(url: string): Promise<Record<string, unknown>> {
-  const response = await fetch(url, { headers: { accept: "application/json" } });
-  if (response.status !== 200) {
-    throw new Error(`${url}: ${response.status} ${await response.text()}`);
-  }
+async function catalog(request: APIRequestContext, url: string): Promise<Record<string, unknown>> {
+  const response = await request.get(url, { headers: { accept: "application/json" }, maxRedirects: 0 });
+  if (response.status() !== 200) throw new Error(`${url}: ${response.status()}`);
   return await response.json() as Record<string, unknown>;
 }
 
@@ -199,45 +213,44 @@ function catalogIdentity(value: Record<string, unknown>): unknown {
   }).sort((left, right) => String(left.id).localeCompare(String(right.id)));
 }
 
-async function verifyFrontendNetworkBoundaries(): Promise<{
+async function verifyFrontendNetworkBoundaries(context: BrowserContext): Promise<{
   legacyRoutes: string[];
   newFrontendRequests: string[];
 }> {
-  const browser = await chromium.launch({ channel: "chrome" });
-  try {
-    const page = await browser.newPage();
-    await installGlobalAuthFixture(page);
-    const requests: string[] = [];
-    page.on("request", (request) => requests.push(request.url()));
-    await page.goto(`${frontendOrigin}/skills?mode=daily`, { waitUntil: "networkidle" });
-    assert.equal(requests.some((url) => url.startsWith(legacyOrigin)), false, "new frontend contacted the legacy frontend");
-    assert.equal(requests.some((url) => new URL(url).pathname === "/api/skills"), false, "new frontend contacted legacy /api/skills");
-    assert.equal(requests.some((url) => new URL(url).pathname.startsWith("/api/skill-market/")), true, "new frontend did not use its same-origin Skill Market BFF");
+  const page = await context.newPage();
+  // The production build may have a different AGENT_API_ORIGIN baked into rewrites.
+  await page.route(`${frontendOrigin}/agent-api/auth/me`, async route => {
+    const response = await context.request.get(`${backendOrigin}/auth/me`, { maxRedirects: 0 });
+    await route.fulfill({ response });
+  });
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await page.goto(`${frontendOrigin}/skills?mode=daily`, { waitUntil: "networkidle" });
+  assert.equal(requests.some((url) => url.startsWith(legacyOrigin)), false, "new frontend contacted the legacy frontend");
+  assert.equal(requests.some((url) => new URL(url).pathname === "/api/skills"), false, "new frontend contacted legacy /api/skills");
+  assert.equal(requests.some((url) => new URL(url).pathname.startsWith("/api/skill-market/")), true, "new frontend did not use its same-origin Skill Market BFF");
 
-    const workRequests: string[] = [];
-    page.on("request", (request) => workRequests.push(request.url()));
-    await page.goto(`${frontendOrigin}/skills/retired?mode=work`, { waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: /未迁移/ }).waitFor();
-    assert.equal(workRequests.some((url) => new URL(url).pathname.startsWith("/api/skill-market/")), false, "work mode sent a Skill Market request");
-    const legacyPage = await browser.newPage();
-    const legacyRoutes = [
-      ["/skills", "Skill 广场"],
-      ["/skills/mine", "我的 Skill"],
-      ["/skills/review", "Skill 审核队列"],
-      ["/skills/manage", "发布与安装管理"],
-    ] as const;
-    for (const [route, heading] of legacyRoutes) {
-      const response = await legacyPage.goto(`${legacyOrigin}${route}`, { waitUntil: "domcontentloaded" });
-      assert.equal(response?.ok(), true, `legacy route failed: ${route}`);
-      await legacyPage.getByRole("heading", { name: heading }).waitFor();
-    }
-    return {
-      legacyRoutes: legacyRoutes.map(([route]) => route),
-      newFrontendRequests: requests.filter((url) => new URL(url).pathname.startsWith("/api/skill-market/")),
-    };
-  } finally {
-    await browser.close();
+  const workRequests: string[] = [];
+  page.on("request", (request) => workRequests.push(request.url()));
+  await page.goto(`${frontendOrigin}/skills/retired?mode=work`, { waitUntil: "networkidle" });
+  await page.getByRole("heading", { name: /未迁移/ }).waitFor();
+  assert.equal(workRequests.some((url) => new URL(url).pathname.startsWith("/api/skill-market/")), false, "work mode sent a Skill Market request");
+  const legacyPage = await context.newPage();
+  const legacyRoutes = [
+    ["/skills", "Skill 广场"],
+    ["/skills/mine", "我的 Skill"],
+    ["/skills/review", "Skill 审核队列"],
+    ["/skills/manage", "发布与安装管理"],
+  ] as const;
+  for (const [route, heading] of legacyRoutes) {
+    const response = await legacyPage.goto(`${legacyOrigin}${route}`, { waitUntil: "domcontentloaded" });
+    assert.equal(response?.ok(), true, `legacy route failed: ${route}`);
+    await legacyPage.getByRole("heading", { name: heading }).waitFor();
   }
+  return {
+    legacyRoutes: legacyRoutes.map(([route]) => route),
+    newFrontendRequests: requests.filter((url) => new URL(url).pathname.startsWith("/api/skill-market/")),
+  };
 }
 
 async function requireBuild(target: string, label: string): Promise<void> {

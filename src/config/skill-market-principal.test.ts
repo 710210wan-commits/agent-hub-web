@@ -10,44 +10,24 @@ import {
 const secret = "phase-one-test-gateway-secret-with-32-characters";
 const env = {
   SKILL_MARKET_GATEWAY_HMAC_SECRET: secret,
-  SKILL_MARKET_PRINCIPAL_ID: "reviewer-42",
-  SKILL_MARKET_PRINCIPAL_MANAGED_SCENARIOS: "marine",
-  SKILL_MARKET_PRINCIPAL_PERMISSIONS: "tool:Read",
-  SKILL_MARKET_PRINCIPAL_ROLES: "reviewer",
 };
 const timestamp = Date.parse("2026-10-09T08:00:00.000Z");
 const request = {
   method: "POST",
   originalUrl: "/api/skill-market/submissions/sub-1/review",
   timestamp,
+  sessionId: "synthetic-session",
 };
 
 describe("resolveSkillMarketPrincipalConfig", () => {
-  it("loads and normalizes one server-only operator Principal", () => {
-    expect(
-      resolveSkillMarketPrincipalConfig({
-        ...env,
-        SKILL_MARKET_PRINCIPAL_MANAGED_SCENARIOS: " marine,air,marine ",
-        SKILL_MARKET_PRINCIPAL_PERMISSIONS: "tool:Write,tool:Read,tool:Read",
-        SKILL_MARKET_PRINCIPAL_ROLES: "reviewer,admin,reviewer",
-      }),
-    ).toEqual({
-      id: "reviewer-42",
-      managedScenarioIds: ["air", "marine"],
-      permissions: ["tool:Read", "tool:Write"],
-      roles: ["admin", "reviewer"],
-      secret,
-    });
+  it("needs only the gateway secret, never an operator role or identity", () => {
+    expect(resolveSkillMarketPrincipalConfig({
+      ...env, SKILL_MARKET_PRINCIPAL_ID: "old", SKILL_MARKET_PRINCIPAL_ROLES: "admin",
+    })).toEqual({ secret });
   });
 
-  it.each([
-    {},
-    { ...env, SKILL_MARKET_GATEWAY_HMAC_SECRET: "too-short" },
-    { ...env, SKILL_MARKET_PRINCIPAL_ID: "" },
-    { ...env, SKILL_MARKET_PRINCIPAL_ROLES: "" },
-    { ...env, SKILL_MARKET_PRINCIPAL_ROLES: "super-admin" },
-  ])("fails closed for missing or invalid server configuration", (candidate) => {
-    expect(() => resolveSkillMarketPrincipalConfig(candidate)).toThrowError(
+  it.each([undefined, "", "too-short", secret + "\n"])("fails closed for invalid secrets", (value) => {
+    expect(() => resolveSkillMarketPrincipalConfig({ SKILL_MARKET_GATEWAY_HMAC_SECRET: value })).toThrowError(
       expect.objectContaining({ code: "SKILL_MARKET_PRINCIPAL_CONFIG_INVALID" }),
     );
   });
@@ -66,22 +46,20 @@ describe("resolveSkillMarketPrincipalConfig", () => {
 });
 
 describe("createSkillMarketPrincipalHeaders", () => {
-  it("matches the backend fixed skill-market-principal-v1 vector", () => {
+  it("matches the backend fixed skill-market-gateway-v2 vector", () => {
     const headers = createSkillMarketPrincipalHeaders(request, env);
 
     expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.signature)).toBe(
-      "7246f96362f8192bd6379c9a6e65ab23a4f7012cf7f27dabb8054c4717fd5c1b",
+      "5708d2b116ffb5def2025ec08f099db1a379f6f3a63d280eb447a09476634861",
     );
     expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.timestamp)).toBe(String(timestamp));
-    expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.id)).toBe("reviewer-42");
-    expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.roles)).toBe("reviewer");
-    expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.managedScenarios)).toBe("marine");
-    expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.permissions)).toBe("tool:Read");
+    expect([...headers.keys()].sort()).toEqual(["x-skill-principal-signature", "x-skill-principal-timestamp"]);
     expect(verifyLikeBackend(headers, request, secret, timestamp)).toBe(true);
   });
 
   it("signs the final method and originalUrl including query order", () => {
     const finalRequest = {
+      sessionId: request.sessionId,
       method: "get",
       originalUrl: "/api/skill-market/creator/tools?scenarioId=daily&maxRiskLevel=medium",
       timestamp,
@@ -102,20 +80,11 @@ describe("createSkillMarketPrincipalHeaders", () => {
     ).toBe(false);
   });
 
-  it("rejects an expired timestamp and identity, role, or scope tampering", () => {
+  it("rejects an expired timestamp and a different session", () => {
     const headers = createSkillMarketPrincipalHeaders(request, env);
     expect(verifyLikeBackend(headers, request, secret, timestamp + 5 * 60_000 + 1)).toBe(false);
 
-    for (const [name, value] of [
-      [SKILL_MARKET_PRINCIPAL_HEADERS.id, "other-user"],
-      [SKILL_MARKET_PRINCIPAL_HEADERS.roles, "admin"],
-      [SKILL_MARKET_PRINCIPAL_HEADERS.managedScenarios, "other-scenario"],
-      [SKILL_MARKET_PRINCIPAL_HEADERS.permissions, "tool:Write"],
-    ] as const) {
-      const tampered = new Headers(headers);
-      tampered.set(name, value);
-      expect(verifyLikeBackend(tampered, request, secret, timestamp)).toBe(false);
-    }
+    expect(verifyLikeBackend(headers, { ...request, sessionId: "other" }, secret, timestamp)).toBe(false);
   });
 
   it.each([
@@ -125,7 +94,7 @@ describe("createSkillMarketPrincipalHeaders", () => {
     ["GET", "/api/skills"],
   ])("rejects an unsafe signing input: %s %s", (method, originalUrl) => {
     expect(() =>
-      createSkillMarketPrincipalHeaders({ method, originalUrl, timestamp }, env),
+      createSkillMarketPrincipalHeaders({ ...request, method, originalUrl, timestamp }, env),
     ).toThrowError(expect.objectContaining({ code: "SKILL_MARKET_SIGNING_INPUT_INVALID" }));
   });
 
@@ -140,14 +109,14 @@ describe("createSkillMarketPrincipalHeaders", () => {
       caught = error;
     }
     expect(String(caught)).not.toContain("short");
-    expect(String(caught)).not.toContain("skill-market-principal-v1");
+    expect(String(caught)).not.toContain("skill-market-gateway-v2");
     expect(String(caught)).not.toContain(request.originalUrl);
   });
 });
 
 function verifyLikeBackend(
   headers: Headers,
-  signedRequest: { method: string; originalUrl: string; timestamp: number },
+  signedRequest: { method: string; originalUrl: string; timestamp: number; sessionId: string },
   gatewaySecret: string,
   now: number,
 ): boolean {
@@ -156,14 +125,11 @@ function verifyLikeBackend(
     return false;
   }
   const canonical = [
-    "skill-market-principal-v1",
+    "skill-market-gateway-v2",
     signedRequest.method.toUpperCase(),
     signedRequest.originalUrl,
-    headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.id) ?? "",
-    headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.roles) ?? "",
-    headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.managedScenarios) ?? "",
-    headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.permissions) ?? "",
     String(signedRequest.timestamp),
+    signedRequest.sessionId,
   ].join("\n");
   const expected = createHmac("sha256", gatewaySecret).update(canonical).digest();
   const suppliedText = headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.signature) ?? "";

@@ -9,6 +9,7 @@ import {
 } from "../contracts/skill-mine-view-model";
 
 export interface SkillMineData {
+  draftsDenied: boolean;
   drafts: SkillDraftSummaryViewModel[];
   enabled: CatalogItemViewModel[];
   available: CatalogItemViewModel[];
@@ -19,7 +20,7 @@ export type SkillMineState =
   | { kind: "success"; data: SkillMineData }
   | { kind: "error"; error: SkillMarketError };
 
-export function useSkillMine(client: SkillMarketClient) {
+export function useSkillMine(client: SkillMarketClient, canCreate: boolean, invalidate: () => void) {
   const [generation, setGeneration] = useState(0);
   const [state, setState] = useState<SkillMineState>({ kind: "loading" });
 
@@ -35,26 +36,32 @@ export function useSkillMine(client: SkillMarketClient) {
         { mode: "daily", operation: "getSkillCatalog", queryParameters: {}, signal: controller.signal },
         skillCatalogViewModelAdapter,
       ),
-      client.query(
+      canCreate ? client.query(
         { mode: "daily", operation: "listDrafts", signal: controller.signal },
         skillDraftSummariesAdapter,
-      ),
+      ).catch((error: unknown) => {
+        if (hasStatus(error, 403)) return null;
+        throw error;
+      }) : [],
     ]).then(([catalog, drafts]) => {
+      if (controller.signal.aborted) return;
       const market = catalog.items.filter((item) => item.source === "market" && !item.conflict);
       setState({
         kind: "success",
         data: {
-          drafts,
+          drafts: drafts ?? [],
+          draftsDenied: drafts === null,
           enabled: market.filter((item) => item.installState === "enabled"),
           available: market.filter((item) => item.installState === "installable"),
         },
       });
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
+      if (hasStatus(error, 401)) invalidate();
       setState({ kind: "error", error: toSkillMarketError(error) });
     });
     return () => controller.abort();
-  }, [client, generation]);
+  }, [client, generation, canCreate, invalidate]);
 
   return { refresh, state };
 }
@@ -69,4 +76,8 @@ function toSkillMarketError(error: unknown): SkillMarketError {
     status: 502,
     userMessage: "Skill Market 服务暂不可用，请稍后重试。",
   });
+}
+
+function hasStatus(error: unknown, status: number): boolean {
+  return typeof error === "object" && error !== null && "status" in error && error.status === status;
 }

@@ -5,6 +5,7 @@ import { z, type ZodType } from "zod";
 export interface GlobalAuthUser {
   id: string;
   displayName: string;
+  capabilities?: readonly string[];
   sessionExpiresAt?: string;
 }
 
@@ -37,6 +38,7 @@ const timestamp = z
 const UserSchema = z.object({
   id: z.string().min(1),
   displayName: z.string().min(1),
+  capabilities: z.array(z.string().min(1)).optional(),
   sessionExpiresAt: timestamp.optional(),
 });
 

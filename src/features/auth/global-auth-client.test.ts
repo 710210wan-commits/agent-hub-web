@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { createGlobalAuthClient } from "./global-auth-client";
 
-const user = { id: "dsi-1", displayName: "测试" };
+const user = { id: "dsi-1", displayName: "测试", capabilities: ["skill.use"] };
 it("uses the returned DSI identity without a KB probe and restores only through me", async () => {
   const fetchFn = vi.fn().mockResolvedValueOnce(Response.json({success:true,user}))
     .mockResolvedValueOnce(Response.json({user})).mockResolvedValueOnce(Response.json({ok:true}));
