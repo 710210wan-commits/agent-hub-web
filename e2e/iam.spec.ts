@@ -152,6 +152,17 @@ test("IAM imported administrator provisions users, reviews and revokes Daily acc
       accepted.request().postDataJSON().capabilitySelection.skillIds,
     ).toContain(id);
     expect(accepted.ok()).toBeTruthy();
+    await expect(reader).toHaveURL(/conversation=[0-9a-f-]+/);
+    const conversation = new URL(reader.url()).searchParams.get("conversation");
+    await expect
+      .poll(async () => {
+        const res = await reader.request.get(
+          "http://127.0.0.1:3207/__state/" + conversation,
+        );
+        expect(res.ok()).toBeTruthy();
+        return res.json();
+      }, { timeout: 12_000 })
+      .toMatchObject({ turnStatus: "completed", errorCode: null, skillLoaded: true });
     await page.getByRole("button", { name: "调整角色 " + developer }).click();
     await modal.getByRole("checkbox", { name: /普通成员/ }).check();
     await modal.getByRole("checkbox", { name: /开发者/ }).uncheck();
