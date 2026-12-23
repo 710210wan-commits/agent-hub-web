@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { GlobalAuthClient } from "@/features/auth/global-auth-client";
 
-import { AuthProvider, useAuth } from "./auth-provider";
+import { AuthProvider, useAuth, usePermission } from "./auth-provider";
 
 const fullUser = {
   id: "u-1",
@@ -294,4 +294,29 @@ describe("AuthProvider（全局登录态）", () => {
     expect(() => render(<Probe />)).toThrow(/AuthProvider/);
     consoleError.mockRestore();
   });
+});
+
+it("checks grants again on same-ID permission changes and preserves sessions on dependency errors",async()=>{
+ const status=vi.fn().mockResolvedValue({user:{...fullUser,capabilities:["skill.create"]}});
+ const client=createClientStub({getAuthStatus:status});
+ function Access(){
+  const {can}=usePermission();
+  const {recheckSession}=useAuth();
+  return <button onClick={()=>void recheckSession()}>{can("skill.create")?"可创建":"只读"}</button>;
+ }
+ render(<AuthProvider client={client}><Access/><Probe/></AuthProvider>);
+ const btn=await screen.findByText("可创建");
+ for(const code of [403,503]){
+  status.mockRejectedValueOnce({status:code});
+  await act(async()=>btn.click());
+  expect(btn).toHaveTextContent("可创建");
+ }
+ const first=screen.getByTestId("generation").textContent;
+ status.mockResolvedValueOnce({user:fullUser});
+ await act(async()=>btn.click());
+ expect(btn).toHaveTextContent("只读");
+ expect(screen.getByTestId("generation").textContent).not.toBe(first);
+ status.mockRejectedValueOnce({status:401,code:"AUTH_REQUIRED"});
+ await act(async()=>btn.click());
+ expect(screen.getByTestId("status")).toHaveTextContent("anonymous");
 });

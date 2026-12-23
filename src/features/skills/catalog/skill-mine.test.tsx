@@ -6,7 +6,7 @@ import { ModeProvider } from "@/providers/mode-provider";
 
 import { SkillMine } from "./skill-mine";
 
-const auth = { user:{id:"u",capabilities:[] as string[]},identityGeneration:1,invalidate:vi.fn() };
+const auth = { user:{id:"u",capabilities:[] as string[]},identityGeneration:1,recheckSession:vi.fn() };
 vi.mock("@/providers/auth-provider",()=>({useAuth:()=>auth}));
 
 let mockMode = "daily";
@@ -43,10 +43,10 @@ describe("SkillMine", () => {
     expect(await screen.findByText("已安装/启用")).toBeVisible();
     expect(screen.queryByText("发布管理")).toBeNull();
     expect(screen.getByText("暂时没有草稿访问权限。")).toBeVisible();
-    expect(auth.invalidate).not.toHaveBeenCalled();
+    expect(auth.recheckSession).not.toHaveBeenCalled();
   });
 
-  it("ignores late responses from the last identity and invalidates only a current 401", async () => {
+  it("ignores late responses from the last identity and rechecks only a current 401", async () => {
     let rejectOld!: (error: unknown) => void;
     const pending = new Promise((_,reject) => {rejectOld=reject;});
     const query=vi.fn(async ({operation})=>operation==="listDrafts"?pending:{items:[]});
@@ -57,12 +57,26 @@ describe("SkillMine", () => {
     view.rerender(<ModeProvider><SkillMine client={client} /></ModeProvider>);
     rejectOld({status:401});
     expect(await screen.findByText("已安装/启用")).toBeVisible();
-    expect(auth.invalidate).not.toHaveBeenCalled();
+    expect(auth.recheckSession).not.toHaveBeenCalled();
     view.rerender(<ModeProvider><SkillMine client={clientStub(vi.fn().mockRejectedValue({status:401}))} /></ModeProvider>);
-    await waitFor(()=>expect(auth.invalidate).toHaveBeenCalledOnce());
+    await waitFor(()=>expect(auth.recheckSession).toHaveBeenCalledOnce());
   });
+  it("keeps a gateway failure visible while rechecking the DSI session", async () => {
+    const query = vi.fn(async ({ operation }) => operation === "listDrafts"
+      ? [{ id: "draft-1", name: "local-draft", revision: 1, status: "editing", fileCount: 1 }]
+      : { items: [] });
+    const mutate = vi.fn().mockResolvedValue({
+      ok: false,
+      error: { status: 401, presentation: "unavailable", recovery: "retry", userMessage: "Skill 网关暂不可用" },
+    });
+    render(<ModeProvider><SkillMine client={clientStub(query, mutate)} /></ModeProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "提交审核" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Skill 网关暂不可用");
+    expect(auth.recheckSession).toHaveBeenCalledOnce();
+  });
+
   beforeEach(() => {
-    auth.invalidate.mockClear();
+    auth.recheckSession.mockClear();
     auth.user.capabilities=["skill.use","skill.create","skill.review","skill.publish"];
     mockMode = "daily";
   });

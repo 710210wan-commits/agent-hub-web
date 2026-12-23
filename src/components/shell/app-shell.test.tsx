@@ -27,15 +27,21 @@ describe("AppShell", () => {
     vi.stubGlobal("crypto", { randomUUID });
   });
 
-  it("renders the approved brand and navigation without internal runtime labels", () => {
+  it("renders the approved brand and navigation without internal runtime labels", async () => {
     render(
-      <AuthProvider>
+      <AuthProvider client={{
+        getAuthStatus: async () => ({ user: { id: "member", displayName: "Member", capabilities: ["skill.use"] } }),
+        login: vi.fn(),
+        logout: vi.fn(),
+      }}>
         <ModeProvider>
           <AppShell title="新对话">内容</AppShell>
         </ModeProvider>
       </AuthProvider>,
     );
 
+    expect(screen.queryByRole("link", { name: "Skill" })).toBeNull();
+    await screen.findByRole("link", { name: "Skill" });
     expect(screen.getByText("智能体平台")).toBeInTheDocument();
     expect(screen.queryByText("AgentLoop")).not.toBeInTheDocument();
     expect(screen.queryByText("Workflow")).not.toBeInTheDocument();

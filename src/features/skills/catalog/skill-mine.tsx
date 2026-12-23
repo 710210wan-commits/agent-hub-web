@@ -31,10 +31,10 @@ export function SkillMine({ client }: { client?: SkillMarketClient }) {
 }
 
 function SkillMineDaily({ client }: { client: SkillMarketClient }) {
-  const { user, invalidate } = useAuth();
+  const { user, recheckSession } = useAuth();
   const grants = user?.capabilities ?? [];
   const canCreate = grants.includes("skill.create");
-  const { refresh, state } = useSkillMine(client, canCreate, invalidate);
+  const { refresh, state } = useSkillMine(client, canCreate, recheckSession);
   const busyRef = useRef<string | undefined>(undefined);
   const [busyId, setBusyId] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
@@ -79,8 +79,10 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
     if (result.ok) {
       setMessage(`${draft.name} 已提交审核 · Submission ${result.value.id}`);
       refresh();
-    } else if (result.error.status === 401) invalidate();
-    else setError(result.error);
+    } else {
+      setError(result.error);
+      if (result.error.status === 401) void recheckSession();
+    }
     finish();
   }
 
@@ -95,8 +97,10 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
       setConfirmDelete(undefined);
       setMessage(`${draft.name} 已删除。`);
       refresh();
-    } else if (result.error.status === 401) invalidate();
-    else setError(result.error);
+    } else {
+      setError(result.error);
+      if (result.error.status === 401) void recheckSession();
+    }
     finish();
   }
 

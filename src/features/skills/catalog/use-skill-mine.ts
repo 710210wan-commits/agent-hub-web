@@ -20,7 +20,7 @@ export type SkillMineState =
   | { kind: "success"; data: SkillMineData }
   | { kind: "error"; error: SkillMarketError };
 
-export function useSkillMine(client: SkillMarketClient, canCreate: boolean, invalidate: () => void) {
+export function useSkillMine(client: SkillMarketClient, canCreate: boolean, recheckSession: () => void) {
   const [generation, setGeneration] = useState(0);
   const [state, setState] = useState<SkillMineState>({ kind: "loading" });
 
@@ -57,11 +57,11 @@ export function useSkillMine(client: SkillMarketClient, canCreate: boolean, inva
       });
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      if (hasStatus(error, 401)) invalidate();
+      if (hasStatus(error, 401)) recheckSession();
       setState({ kind: "error", error: toSkillMarketError(error) });
     });
     return () => controller.abort();
-  }, [client, generation, canCreate, invalidate]);
+  }, [client, generation, canCreate, recheckSession]);
 
   return { refresh, state };
 }

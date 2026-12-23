@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { installGlobalAuthFixture } from "./fixtures/global-auth";
 
 test.beforeEach(async ({ page }) => {
-  await installGlobalAuthFixture(page);
+  await installGlobalAuthFixture(page, ["skill.use"]);
 });
 
 const routes = [
