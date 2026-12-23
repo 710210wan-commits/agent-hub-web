@@ -1,5 +1,6 @@
 "use client";
 
+import { UsersPanel } from "@/features/iam/users-panel";
 import { useAuth, usePermission } from "@/providers/auth-provider";
 import { useState } from "react";
 
@@ -16,13 +17,17 @@ const sections = [
     id: "users",
     label: "用户管理",
     title: "用户管理",
-    copy: "当前账号拥有用户管理权限。用户列表与创建功能待接入。",
   },
 ] as const;
 
-export function SettingsPageContent() {
-  const [activeId, setActiveId] =
-    useState<(typeof sections)[number]["id"]>("model");
+export function SettingsPageContent({
+  initialSection,
+}: {
+  initialSection?: string;
+}) {
+  const [activeId, setActiveId] = useState<(typeof sections)[number]["id"]>(
+    initialSection === "users" ? "users" : "model",
+  );
   const { user } = useAuth();
   const { can } = usePermission();
   const showUsers = user?.authMode === "database" && can("user.manage");
@@ -55,9 +60,15 @@ export function SettingsPageContent() {
           ))}
         </div>
         <div className="settings-panel" role="tabpanel">
-          <span className="placeholder-label">扩展槽位</span>
-          <h2>{active.title}</h2>
-          <p>{active.copy}</p>
+          {active.id === "users" ? (
+            <UsersPanel />
+          ) : (
+            <>
+              <span className="placeholder-label">扩展槽位</span>
+              <h2>{active.title}</h2>
+              <p>{active.copy}</p>
+            </>
+          )}
         </div>
       </div>
     </section>
