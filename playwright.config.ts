@@ -9,6 +9,7 @@ export default defineConfig({
     "daily-capabilities.spec.ts",
     "daily-sse-real.spec.ts",
     "dsi-independent-auth.spec.ts",
+    "iam.spec.ts", // Requires the real services in playwright.dsi-auth.config.ts.
     "hr-resume-screening.spec.ts",
   ],
   fullyParallel: false,
