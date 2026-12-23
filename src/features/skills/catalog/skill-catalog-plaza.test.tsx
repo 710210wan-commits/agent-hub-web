@@ -47,9 +47,9 @@ function clientStub(query: ReturnType<typeof vi.fn>): SkillMarketClient {
   return { query } as unknown as SkillMarketClient;
 }
 
-function renderPlaza(client?: SkillMarketClient) {
+function renderPlaza(client?: SkillMarketClient, capabilities = ['skill.use','skill.create','skill.review','skill.publish']) {
   return render(
-    <AuthProvider>
+    <AuthProvider client={{getAuthStatus: async () => ({user:{id:"sample",displayName:"User",capabilities}}),login:vi.fn(),logout:vi.fn()}}>
       <ModeProvider>
         <SkillCatalogPlaza client={client} />
       </ModeProvider>
@@ -382,4 +382,11 @@ describe("SkillCatalogPlaza", () => {
     expect(screen.getByRole("heading", { name: "Skill 499" })).toBeInTheDocument();
     expect(query).toHaveBeenCalledTimes(1);
   }, 10_000);
+});
+it.each([["member",["skill.use"],false],["developer",["skill.use","skill.create"],true]] as const)("filters %s actions",async(_,grants,create)=>{
+ renderPlaza(clientStub(vi.fn(async()=>mixedCatalog)),[...grants]);
+ await screen.findByRole("heading",{name:"Alpha Query"});
+ expect(screen.getByRole("link",{name:"我的"})).toBeVisible();
+ expect(!!screen.queryByRole("link",{name:"创建 Skill"})).toBe(create);
+ for(const name of ["审核","发布管理"]) expect(screen.queryByRole("link",{name})).toBeNull();
 });

@@ -44,8 +44,6 @@ export default defineConfig({
         SKILL_MARKET_DAILY_ORIGIN: "http://127.0.0.1:3999",
         SKILL_MARKET_GATEWAY_HMAC_SECRET:
           "task7-test-only-skill-market-hmac-secret",
-        SKILL_MARKET_PRINCIPAL_ID: "daily-sse-real-e2e",
-        SKILL_MARKET_PRINCIPAL_ROLES: "admin",
       },
     },
   ],

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 
+import { usePermission } from "@/providers/auth-provider";
 import { EmptyState } from "@/components/states/empty-state";
 import { InlineError } from "@/components/states/inline-error";
 import { LoadingState } from "@/components/states/loading-state";
@@ -45,6 +46,7 @@ function SkillCatalogPlazaDaily({
   client?: SkillMarketClient;
   initialFilter: SkillCatalogFilter;
 }) {
+  const { can } = usePermission();
   const { refresh, state } = useSkillCatalog({
     client: client ?? getBrowserSkillMarketClient(),
     mode: "daily",
@@ -100,10 +102,10 @@ function SkillCatalogPlazaDaily({
           <p>浏览决策后端返回的内置与市场 Skill</p>
         </div>
         <div className="skill-page-actions skill-catalog-actions">
-          <Link className="skill-page-action skill-page-action-primary skill-action-primary" href="/skills/creator?mode=1">创建 Skill</Link>
-          <Link className="skill-page-action skill-action-secondary" href="/skills/manage?mode=1">发布管理</Link>
-          <Link className="skill-page-action skill-action-secondary" href="/skills/review?mode=1">审核</Link>
-          <Link className="skill-page-action skill-action-secondary" href="/skills/mine?mode=1">我的</Link>
+          {can("skill.create") && <Link className="skill-page-action skill-page-action-primary skill-action-primary" href="/skills/creator?mode=1">创建 Skill</Link>}
+          {can("skill.publish") && <Link className="skill-page-action skill-action-secondary" href="/skills/manage?mode=1">发布管理</Link>}
+          {can("skill.review") && <Link className="skill-page-action skill-action-secondary" href="/skills/review?mode=1">审核</Link>}
+          {can("skill.use") && <Link className="skill-page-action skill-action-secondary" href="/skills/mine?mode=1">我的</Link>}
         </div>
       </header>
 

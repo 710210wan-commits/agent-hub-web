@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { usePermission } from "@/providers/auth-provider";
 import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
@@ -35,6 +36,7 @@ export function SkillReviewDetail({ client, id }: { client?: SkillMarketClient; 
 }
 
 function SkillReviewDetailDaily({ client, id }: { client: SkillMarketClient; id: string }) {
+  const { can } = usePermission();
   const router = useRouter();
   const actionRef = useRef<Action | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
@@ -209,7 +211,7 @@ function SkillReviewDetailDaily({ client, id }: { client: SkillMarketClient; id:
         </section>
       ) : null}
 
-      {submission.status === "approved" || publication || publishAndEnable ? (
+      {can("skill.publish") && (submission.status === "approved" || publication || publishAndEnable) ? (
         <section className="creator-section">
           <h2 className="skill-review-evidence-title">发布</h2><p>目标范围由当前决策场景契约固定为 scenario:daily。</p>
           {submission.status === "approved" ? <div className="skill-draft-actions creator-action-bar">

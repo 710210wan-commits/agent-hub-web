@@ -113,7 +113,9 @@ export function Sidebar({
   const router = useRouter();
   const { mode } = useAppMode();
   const { user, status, logout } = useAuth();
-  const items = getNavigation(mode);
+  const items = getNavigation(mode).filter(
+    (item) => item.id !== "skill" || user?.capabilities?.includes("skill.use"),
+  );
   const primary = items.filter((item) => item.section === "primary");
   const capabilities = items.filter((item) => item.section === "capabilities");
   const footer = items.filter((item) => item.section === "footer");

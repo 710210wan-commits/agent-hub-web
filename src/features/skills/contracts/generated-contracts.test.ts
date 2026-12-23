@@ -19,10 +19,10 @@ import {
 describe("generated Skill Market contracts", () => {
   it("exposes the pinned contract metadata and every operation", () => {
     expect(skillMarketContractMetadata).toEqual({
-      contractId: "skill-market.v1",
-      schemaVersion: "1.1.0",
-      schemaSha256: "49d3a134485a714362e50ae92288fb85ce830b225862472846798dbd325c372e",
-      sourceCommit: "f8b6ad021547158acbd68181a78a13bf2bc1d92c",
+      contractId: "skill-market.v2",
+      schemaVersion: "2.0.0",
+      schemaSha256: "7e85e8e701b80f7e3596226ea412154dbf195a2cd317c9a0cee9d20313a7a1b5",
+      sourceCommit: "0e3536750f4ab2dbe0293985b3dfe8dcbb81ed4a",
       generator: "zod@4.6.7",
     });
     expect(Object.keys(skillMarketOperationSchemas)).toHaveLength(28);
@@ -79,6 +79,7 @@ describe("generated Skill Market contracts", () => {
 
     for (const content of contents) {
       expect(content).not.toContain("@datasourceintelligence/shared");
+      expect(content).not.toMatch(/dsi_app_session|x-skill-principal-/);
       expect(content).not.toMatch(/from ["']\.\.\//);
       expect(content).toContain("DO NOT EDIT");
     }

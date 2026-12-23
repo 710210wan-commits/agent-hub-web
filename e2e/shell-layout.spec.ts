@@ -5,7 +5,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 720
   for (const kind of ["skills", "mcp"] as const) {
     test(`${kind} keeps the account visible while long content scrolls at ${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await installGlobalAuthFixture(page);
+      await installGlobalAuthFixture(page, ["skill.use"]);
       await page.route("**/api/skill-market/catalog**", async route => {
         const items = Array.from({ length: 20 }, (_, i) => ({
           id: `built-in:layout-skill-${i}`, name: `layout-skill-${i}`, title: `长列表技能 ${i}`,

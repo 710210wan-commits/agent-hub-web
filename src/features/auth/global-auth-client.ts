@@ -1,21 +1,8 @@
 import { z, type ZodType } from "zod";
 
-
-
-export interface GlobalAuthUser {
-  id: string;
-  displayName: string;
-  sessionExpiresAt?: string;
-}
-
-export interface GlobalAuthClient {
-  getAuthStatus(signal?: AbortSignal): Promise<{ user: GlobalAuthUser }>;
-  login(
-    input: { username: string; password: string },
-    signal?: AbortSignal,
-  ): Promise<{ user: GlobalAuthUser }>;
-  logout(signal?: AbortSignal): Promise<void>;
-}
+import type { SessionClient, SessionUser } from "@platform-iam/react";
+export type GlobalAuthUser = SessionUser;
+export type GlobalAuthClient = SessionClient;
 
 export class GlobalAuthClientError extends Error {
   readonly status?: number;
@@ -37,10 +24,23 @@ const timestamp = z
 const UserSchema = z.object({
   id: z.string().min(1),
   displayName: z.string().min(1),
+  capabilities: z.array(z.string().min(1)).optional(),
+  authMode: z.enum(["database", "file"]).optional(),
+  mustChangePassword: z.boolean().optional(),
   sessionExpiresAt: timestamp.optional(),
 });
 
 const AuthStatusSchema = z.object({ user: UserSchema });
+
+const PasswordChallenge = z.object({
+  details: z.object({
+    code: z.literal("PASSWORD_CHANGE_REQUIRED"),
+    user: UserSchema.extend({
+      mustChangePassword: z.literal(true),
+      capabilities: z.array(z.string()).max(0),
+    }),
+  }),
+});
 
 const LoginResponseSchema = z.object({
   success: z.literal(true),
@@ -57,7 +57,9 @@ export interface GlobalAuthClientOptions {
 export function createGlobalAuthClient(
   options: GlobalAuthClientOptions = {},
 ): GlobalAuthClient {
-  const apiBaseUrl = normalizeSameOriginBase(options.apiBaseUrl ?? "/agent-api");
+  const apiBaseUrl = normalizeSameOriginBase(
+    options.apiBaseUrl ?? "/agent-api",
+  );
   const fetchFn = options.fetchFn ?? fetch;
 
   async function request<T>(
@@ -93,7 +95,14 @@ export function createGlobalAuthClient(
     } catch {
       payload = undefined;
     }
-    if (!response.ok) throw mapHttpError(response.status, payload);
+    if (!response.ok) {
+      const challenge =
+        path === "/auth/me" && response.status === 401
+          ? PasswordChallenge.safeParse(payload)
+          : undefined;
+      if (!challenge?.success) throw mapHttpError(response.status, payload);
+      payload = { user: challenge.data.details.user };
+    }
 
     const parsed = schema.safeParse(payload);
     if (!parsed.success) {
@@ -120,6 +129,13 @@ export function createGlobalAuthClient(
       return { user };
     },
 
+    async changePassword({ currentPassword, newPassword }, signal) {
+      await request("/auth/change-password", LogoutResponseSchema, {
+        method: "POST",
+        signal,
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+    },
     async logout(signal) {
       await request("/auth/logout", LogoutResponseSchema, {
         method: "POST",
@@ -148,8 +164,12 @@ function normalizeSameOriginBase(raw: string): string {
 
 function mapHttpError(status: number, payload: unknown): GlobalAuthClientError {
   const error = payload as { error?: unknown; message?: unknown } | null;
-  const upstreamMessage = status < 500 && typeof error?.message === "string" ? error.message
-    : status < 500 && typeof error?.error === "string" ? error.error : undefined;
+  const upstreamMessage =
+    status < 500 && typeof error?.message === "string"
+      ? error.message
+      : status < 500 && typeof error?.error === "string"
+        ? error.error
+        : undefined;
   const withMessage = (code: string, fallback: string) =>
     new GlobalAuthClientError({
       status,

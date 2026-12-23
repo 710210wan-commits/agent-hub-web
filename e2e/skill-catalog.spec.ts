@@ -44,7 +44,7 @@ const catalogResponse = {
 
 test("daily Skill plaza loads the catalog and filters it without another request", async ({ page }) => {
   let catalogRequests = 0;
-  await installGlobalAuthFixture(page);
+  await installGlobalAuthFixture(page, ["skill.use", "skill.create", "skill.publish", "skill.review"]);
   await page.route("**/api/skill-market/catalog**", async (route) => {
     const url = new URL(route.request().url());
     expect(url.searchParams.get("mode")).toBe("daily");
@@ -75,7 +75,7 @@ test("daily Skill plaza loads the catalog and filters it without another request
 });
 
 test("legacy Skill home opens the native catalog", async ({ page }) => {
-  await installGlobalAuthFixture(page);
+  await installGlobalAuthFixture(page, ["skill.use", "skill.create", "skill.publish", "skill.review"]);
   await page.route("**/api/skill-market/catalog**", async route => {
     expect(new URL(route.request().url()).searchParams.get("mode")).toBe("daily");
     await route.fulfill({ json: catalogResponse });

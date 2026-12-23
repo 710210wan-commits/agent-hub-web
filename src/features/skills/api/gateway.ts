@@ -1,5 +1,7 @@
 import {
+  SESSION_COOKIE,
   SkillMarketPrincipalError,
+  readSkillSessionId,
   createSkillMarketPrincipalHeaders,
 } from "@/config/skill-market-principal";
 import { resolveSkillMarketGatewayConfig } from "@/config/skill-market-gateway";
@@ -27,7 +29,6 @@ type AbortKind = "client" | "timeout" | undefined;
 
 const REQUEST_HEADERS = ["accept", "accept-language", "content-type"] as const;
 const RESPONSE_HEADERS = [
-  "cache-control",
   "content-disposition",
   "content-length",
   "content-type",
@@ -88,11 +89,21 @@ export async function proxySkillMarketRequest(
     return audited(targetErrorResponse(error));
   }
 
+  if (method !== "GET" && !sameOriginWrite(request.headers, requestUrl)) {
+    return audited(gatewayError(403, "ORIGIN_REJECTED", "Same-origin request required."));
+  }
+  const sessionId = readSkillSessionId(request.headers.get("cookie"));
+  if (!sessionId) {
+    return audited(gatewayError(401, "AUTH_REQUIRED", "Verified login required."));
+  }
+
   const headers = forwardedRequestHeaders(request.headers);
+  headers.set("cookie", `${SESSION_COOKIE}=${sessionId}`);
   try {
     const principalHeaders = createSkillMarketPrincipalHeaders(
       {
         method,
+        sessionId,
         originalUrl: `${target.url.pathname}${target.url.search}`,
         timestamp: options.now?.() ?? Date.now(),
       },
@@ -141,6 +152,11 @@ export async function proxySkillMarketRequest(
 
   try {
     const upstream = await fetchImpl(target.url, init);
+    if (upstream.status >= 300 && upstream.status < 400) {
+      cleanup();
+      void upstream.body?.cancel().catch(() => undefined);
+      return audited(gatewayError(502, "SKILL_MARKET_REDIRECT_REJECTED", "Unexpected redirect from Skill Market."));
+    }
     const responseHeaders = forwardedResponseHeaders(upstream.headers);
     if (!upstream.body || upstream.status === 204) {
       cleanup();
@@ -167,6 +183,17 @@ export async function proxySkillMarketRequest(
   }
 }
 
+function sameOriginWrite(headers: Headers, url: URL): boolean {
+  const site = headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return false;
+  // The deployment proxy preserves Host and overwrites X-Forwarded-Proto.
+  // Next's internal request URL may instead point to a loopback listener.
+  const host = headers.get("host") ?? url.host;
+  const scheme = headers.get("x-forwarded-proto") ?? url.protocol.slice(0, -1);
+  if (scheme !== "https" && scheme !== "http") return false;
+  return headers.get("origin") === `${scheme}://${host}`;
+}
+
 function forwardedRequestHeaders(source: Headers): Headers {
   const result = new Headers();
   for (const name of REQUEST_HEADERS) {
@@ -177,7 +204,7 @@ function forwardedRequestHeaders(source: Headers): Headers {
 }
 
 function forwardedResponseHeaders(source: Headers): Headers {
-  const result = new Headers();
+  const result = new Headers({ "cache-control": "no-store" });
   for (const name of RESPONSE_HEADERS) {
     const value = source.get(name);
     if (value === null) continue;

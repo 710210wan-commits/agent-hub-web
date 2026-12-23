@@ -30,7 +30,7 @@ export async function installSkillMarketFixture(
   page: Page,
   options: SkillMarketFixtureOptions = {},
 ): Promise<SkillMarketFixture> {
-  await installGlobalAuthFixture(page);
+  await installGlobalAuthFixture(page, ["skill.use", "skill.create", "skill.review", "skill.publish"]);
   const calls: SkillMarketFixture["calls"] = [];
   const state: SkillMarketFixture["state"] = {
     draftRevision: 1,

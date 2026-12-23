@@ -128,3 +128,12 @@ describe("SkillReviewDetail", () => {
     }), expect.anything());
   });
 });
+vi.mock("@/providers/auth-provider",()=>({usePermission:()=>({can:(action:string)=>action==="skill.review"})}));
+
+it("does not grant publication from review permission",async()=>{
+  const query = vi.fn(async (input: { operation: string }) => input.operation === "listSubmissions" ? [{ ...submission, status:"approved" }] : []);
+  render(<ModeProvider><SkillReviewDetail client={{ query } as unknown as SkillMarketClient} id="submission-1" /></ModeProvider>);
+  await screen.findByRole("heading",{name:"demo-skill"});
+  expect(screen.queryByRole("button",{name:"仅发布"})).toBeNull();
+  expect(screen.queryByRole("button",{name:"发布并启用"})).toBeNull();
+});

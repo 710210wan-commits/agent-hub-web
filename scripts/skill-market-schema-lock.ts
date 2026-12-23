@@ -3,13 +3,13 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 export interface SkillMarketSchemaLock {
-  artifact: "skill-market.v1.json";
-  contractId: "skill-market.v1";
+  artifact: "skill-market.v2.json";
+  contractId: "skill-market.v2";
   operationCount: number;
   schemaVersion: string;
   sha256: string;
   sourceCommit: string;
-  sourcePath: "api/openapi/skill-market.v1.json";
+  sourcePath: "api/openapi/skill-market.v2.json";
   sourceRepository: "DSI-agent-loop";
 }
 
@@ -31,8 +31,8 @@ const DEFAULT_DIRECTORY = path.resolve(
 export async function verifyPinnedSkillMarketSchema(
   paths: SkillMarketSchemaPaths = {},
 ): Promise<VerifiedSkillMarketSchema> {
-  const schemaPath = paths.schemaPath ?? path.join(DEFAULT_DIRECTORY, "skill-market.v1.json");
-  const lockPath = paths.lockPath ?? path.join(DEFAULT_DIRECTORY, "skill-market.v1.lock.json");
+  const schemaPath = paths.schemaPath ?? path.join(DEFAULT_DIRECTORY, "skill-market.v2.json");
+  const lockPath = paths.lockPath ?? path.join(DEFAULT_DIRECTORY, "skill-market.v2.lock.json");
   const [schemaBytes, lockText] = await Promise.all([
     readFile(schemaPath),
     readFile(lockPath, "utf8"),
@@ -62,8 +62,8 @@ export async function verifyPinnedSkillMarketSchema(
 function parseLock(text: string): SkillMarketSchemaLock {
   const lock = parseObject(text, "Schema lock");
   if (
-    lock.artifact !== "skill-market.v1.json" ||
-    lock.contractId !== "skill-market.v1" ||
+    lock.artifact !== "skill-market.v2.json" ||
+    lock.contractId !== "skill-market.v2" ||
     !Number.isSafeInteger(lock.operationCount) ||
     typeof lock.schemaVersion !== "string" ||
     !/^\d+\.\d+\.\d+$/.test(lock.schemaVersion) ||
@@ -71,7 +71,7 @@ function parseLock(text: string): SkillMarketSchemaLock {
     !/^[a-f0-9]{64}$/.test(lock.sha256) ||
     typeof lock.sourceCommit !== "string" ||
     !/^[a-f0-9]{40}$/.test(lock.sourceCommit) ||
-    lock.sourcePath !== "api/openapi/skill-market.v1.json" ||
+    lock.sourcePath !== "api/openapi/skill-market.v2.json" ||
     lock.sourceRepository !== "DSI-agent-loop"
   ) {
     throw new Error("Pinned Skill Market Schema lock is invalid.");

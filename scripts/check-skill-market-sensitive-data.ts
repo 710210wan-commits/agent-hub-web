@@ -19,7 +19,7 @@ async function main(): Promise<void> {
       process.env.XIAOZHI_API_ORIGIN ?? "",
       process.env.XIAOZHI_WORK_AGENT_SLUG ?? "",
     ],
-    forbiddenEverywhereValues: [secret, legacyKey],
+    forbiddenEverywhereValues: [secret, legacyKey, process.env.SKILL_MARKET_PARALLEL_PASSWORD ?? ""],
   });
   console.log("Skill Market build artifacts contain no configured sensitive values.");
 }

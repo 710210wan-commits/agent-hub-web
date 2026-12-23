@@ -7,11 +7,12 @@ const gatewayEnv = {
   SKILL_MARKET_DAILY_ORIGIN: "https://daily-agent.example.test",
   SKILL_MARKET_GATEWAY_HMAC_SECRET:
     "phase-one-test-gateway-secret-with-32-characters",
-  SKILL_MARKET_PRINCIPAL_ID: "agent-hub-operator",
-  SKILL_MARKET_PRINCIPAL_MANAGED_SCENARIOS: "daily",
-  SKILL_MARKET_PRINCIPAL_PERMISSIONS: "tool:Read",
-  SKILL_MARKET_PRINCIPAL_ROLES: "admin,author,reviewer,scenario_admin",
 };
+
+const origin = "https://agent-hub.example.test";
+const cookie = "dsi_app_session=synthetic-session";
+const catalog = origin + "/api/skill-market/catalog?mode=daily";
+const writeHeaders = { cookie, origin };
 
 describe("proxySkillMarketRequest", () => {
   it("streams a JSON request, signs the final URL, and strips client authority", async () => {
@@ -25,10 +26,12 @@ describe("proxySkillMarketRequest", () => {
       expect(headers.get("content-type")).toBe("application/json");
       expect(headers.get("host")).toBeNull();
       expect(headers.get("origin")).toBeNull();
-      expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.id)).toBe("agent-hub-operator");
-      expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.roles)).toBe(
-        "admin,author,reviewer,scenario_admin",
-      );
+      expect(headers.get("cookie")).toBe(cookie);
+      expect(headers.get("authorization")).toBeNull();
+      for (const name of ["id", "roles", "managed-scenarios", "permissions"]) {
+        expect(headers.get("x-skill-principal-" + name)).toBeNull();
+      }
+      expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.timestamp)).toBe(String(Date.parse("2026-10-09T08:00:00.000Z")));
       expect(headers.get(SKILL_MARKET_PRINCIPAL_HEADERS.signature)).toMatch(
         /^[a-f0-9]{64}$/,
       );
@@ -50,10 +53,16 @@ describe("proxySkillMarketRequest", () => {
         body: '{"name":"sample"}',
         headers: {
           "content-type": "application/json",
-          host: "attacker.example.test",
-          origin: "https://attacker.example.test",
-          [SKILL_MARKET_PRINCIPAL_HEADERS.id]: "attacker",
-          [SKILL_MARKET_PRINCIPAL_HEADERS.roles]: "admin",
+          host: "agent-hub.example.test",
+          origin,
+          cookie: "other=secret; dsi_app_session=synthetic%2Dsession; unrelated=value",
+          authorization: "untrusted",
+          "x-skill-principal-id": "attacker",
+          "x-skill-principal-roles": "admin",
+          "x-skill-principal-managed-scenarios": "all",
+          "x-skill-principal-permissions": "write",
+          "x-skill-principal-signature": "forged",
+          "x-skill-principal-timestamp": "42",
         },
       },
     );
@@ -88,11 +97,68 @@ describe("proxySkillMarketRequest", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each(["", "other=one", cookie + "; " + cookie, "dsi_app_session=; " + cookie,
+    "dsi_app_session; " + cookie, "dsi_app_session=%FF", "dsi_app_session=a%3Bb", "dsi_app_session=a,b"])(
+    "rejects missing or ambiguous sessions before contacting DSI (%#)", async (value) => {
+      const fetchImpl = vi.fn();
+      const res = await proxySkillMarketRequest(new Request(catalog, { headers: { cookie: value } }),
+        ["catalog"], { env: gatewayEnv, fetchImpl });
+      expect(res.status).toBe(401);
+      expect(fetchImpl).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["POST", "PUT", "DELETE"])("checks %s origin against the server host", async (method) => {
+    const fetchImpl = vi.fn();
+    const cases: HeadersInit[] = [
+      { cookie },
+      { cookie, origin: "null" },
+      { cookie, origin: "https://foreign.test", "x-forwarded-host": "foreign.test" },
+      { cookie, origin: "https://agent-hub.example.test:3302" },
+      { ...writeHeaders, "sec-fetch-site": "cross-site" },
+      { ...writeHeaders, "x-forwarded-proto": "http, https" },
+    ];
+    for (const headers of cases) {
+      const request = new Request(catalog, { method, headers });
+      const res = await proxySkillMarketRequest(request, ["catalog"], { env: gatewayEnv, fetchImpl });
+      expect(res.status).toBe(403);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("accepts a proxied HTTPS origin and refuses to pass along a redirect", async () => {
+    const request = new Request("http://127.0.0.1:3100/api/skill-market/drafts?mode=daily", {
+      method: "POST",
+      headers: { ...writeHeaders, host: "agent-hub.example.test", "x-forwarded-proto": "https" },
+    });
+    const fetchImpl = vi.fn(async () => Response.redirect("https://foreign.test", 307));
+    const response = await proxySkillMarketRequest(request, ["drafts"], { env: gatewayEnv, fetchImpl });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(response.status).toBe(502);
+    expect(response.headers.has("location")).toBe(false);
+  });
+
+  it("binds the signature to the user and disables shared caches", async () => {
+    const signatures = new Set<string | null>();
+    for (const session of ["a", "b"]) {
+      const fetchImpl = vi.fn(async (_input: unknown, init?: RequestInit) => {
+        signatures.add(new Headers(init?.headers).get(SKILL_MARKET_PRINCIPAL_HEADERS.signature));
+        return new Response("ok", { headers: { "cache-control": "public, max-age=3600" } });
+      });
+      const res = await proxySkillMarketRequest(
+        new Request(catalog, { headers: { cookie: "dsi_app_session=" + session } }),
+        ["catalog"], { env: gatewayEnv, fetchImpl, now: () => 42 },
+      );
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(signatures.size).toBe(2);
+  });
+
   it("preserves an empty 204 response", async () => {
     const response = await proxySkillMarketRequest(
       new Request(
         "https://agent-hub.example.test/api/skill-market/drafts/draft-1?mode=daily",
-        { method: "DELETE" },
+        { method: "DELETE", headers: writeHeaders },
       ),
       ["drafts", "draft-1"],
       { env: gatewayEnv, fetchImpl: vi.fn(async () => new Response(null, { status: 204 })) as typeof fetch },
@@ -105,7 +171,7 @@ describe("proxySkillMarketRequest", () => {
     "preserves an upstream %s JSON response",
     async (status) => {
       const response = await proxySkillMarketRequest(
-        new Request("https://agent-hub.example.test/api/skill-market/catalog?mode=daily"),
+        new Request(catalog, { headers: { cookie } }),
         ["catalog"],
         {
           env: gatewayEnv,
@@ -132,6 +198,7 @@ describe("proxySkillMarketRequest", () => {
     const response = await proxySkillMarketRequest(
       new Request(
         "https://agent-hub.example.test/api/skill-market/publications/pub-1/download?mode=daily",
+        { headers: { cookie } },
       ),
       ["publications", "pub-1", "download"],
       {
@@ -169,7 +236,7 @@ describe("proxySkillMarketRequest", () => {
       }),
     );
     const response = await proxySkillMarketRequest(
-      new Request("https://agent-hub.example.test/api/skill-market/catalog?mode=daily"),
+      new Request(catalog, { headers: { cookie } }),
       ["catalog"],
       { env: gatewayEnv, fetchImpl: fetchMock as typeof fetch, timeoutMs: 5 },
     );
@@ -193,6 +260,7 @@ describe("proxySkillMarketRequest", () => {
     );
     const pending = proxySkillMarketRequest(
       new Request("https://agent-hub.example.test/api/skill-market/catalog?mode=daily", {
+        headers: { cookie },
         signal: controller.signal,
       }),
       ["catalog"],
@@ -210,7 +278,7 @@ describe("proxySkillMarketRequest", () => {
 
   it("returns a stable 502 when the backend is unavailable", async () => {
     const response = await proxySkillMarketRequest(
-      new Request("https://agent-hub.example.test/api/skill-market/catalog?mode=daily"),
+      new Request(catalog, { headers: { cookie } }),
       ["catalog"],
       {
         env: gatewayEnv,
@@ -237,7 +305,7 @@ describe("proxySkillMarketRequest", () => {
     const response = await proxySkillMarketRequest(
       new Request(
         "https://agent-hub.example.test/api/skill-market/creator/generate?mode=daily",
-        { method: "POST", body: upload },
+        { method: "POST", body: upload, headers: writeHeaders },
       ),
       ["creator", "generate"],
       {
@@ -258,7 +326,7 @@ describe("proxySkillMarketRequest", () => {
       status: 502,
     });
     const observable = `${await response.text()}${JSON.stringify(audit.mock.calls)}`;
-    for (const sensitive of [secret, origin, upload, "private stack"]) {
+    for (const sensitive of [secret, origin, upload, "private stack", "synthetic-session"]) {
       expect(observable).not.toContain(sensitive);
     }
   });
@@ -266,7 +334,7 @@ describe("proxySkillMarketRequest", () => {
   it("keeps only a safe upstream request ID in the response and audit event", async () => {
     const audit = vi.fn();
     const response = await proxySkillMarketRequest(
-      new Request("https://agent-hub.example.test/api/skill-market/catalog?mode=daily"),
+      new Request(catalog, { headers: { cookie } }),
       ["catalog"],
       {
         audit,
@@ -285,7 +353,7 @@ describe("proxySkillMarketRequest", () => {
     const audit = vi.fn();
     const leakedRequestId = `${gatewayEnv.SKILL_MARKET_GATEWAY_HMAC_SECRET}@private-origin`;
     const response = await proxySkillMarketRequest(
-      new Request("https://agent-hub.example.test/api/skill-market/catalog?mode=daily"),
+      new Request(catalog, { headers: { cookie } }),
       ["catalog"],
       {
         audit,

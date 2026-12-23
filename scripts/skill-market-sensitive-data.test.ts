@@ -70,6 +70,9 @@ describe("assertSkillMarketSensitiveDataSafe", () => {
     ["client env key", "static/chunks/app.js", "SKILL_MARKET_GATEWAY_HMAC_SECRET"],
     ["retired proxy", "static/chunks/app.js", "/api/work-agent/chat/threads"],
     ["Xiaozhi client env key", "static/chunks/app.js", "XIAOZHI_API_KEY"],
+    ["gateway signing header", "static/chunks/app.js", "x-skill-principal-signature"],
+    ["retired fixed role", "static/chunks/app.js", "SKILL_MARKET_PRINCIPAL_ROLES"],
+    ["parallel login", "static/chunks/app.js", "SKILL_MARKET_PARALLEL_PASSWORD"],
     ["DSI session cookie marker", "static/chunks/app.js", "dsi_app_session"],
   ])("rejects a leak in a %s", async (_label, relativePath, leakedValue) => {
     const fixture = await createFixture();

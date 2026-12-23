@@ -11,7 +11,7 @@ test("URL scope injection cannot expand the fixed daily installation target", as
 });
 
 test("an invalid upstream response fails at the client boundary and offers recovery", async ({ page }) => {
-  await installGlobalAuthFixture(page);
+  await installGlobalAuthFixture(page, ["skill.use"]);
   await page.route("**/api/skill-market/catalog**", async (route) => {
     await route.fulfill({
       body: JSON.stringify({ generatedAt: "not-a-date", items: [], total: "zero" }),
@@ -23,4 +23,17 @@ test("an invalid upstream response fails at the client boundary and offers recov
   await expect(page.getByRole("heading", { name: "操作失败" })).toBeVisible();
   await expect(page.getByText("Skill Market 返回了无法识别的数据。")).toBeVisible();
   await expect(page.getByRole("button", { name: "重试" })).toBeVisible();
+});
+
+test("a member opening a review link does not load privileged data", async ({ page }) => {
+  await installGlobalAuthFixture(page, ["skill.use"]);
+  const requests: string[] = [];
+  await page.route("**/api/skill-market/**", async (route) => {
+    requests.push(route.request().url());
+    await route.abort();
+  });
+  await page.goto("/skills/review/submission-demo?mode=1");
+  await expect(page.getByRole("heading", { name: "权限不足" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "返回 Skill 广场" })).toBeVisible();
+  expect(requests).toEqual([]);
 });

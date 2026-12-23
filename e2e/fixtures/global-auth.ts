@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
-export async function installGlobalAuthFixture(page: Page): Promise<void> {
+export async function installGlobalAuthFixture(page: Page, capabilities: readonly string[] = []): Promise<void> {
   // Shell E2E owns these optional data requests; no local API/RAG service is required.
   // The dedicated canonical suite uses its actual HTTP fixture instead of this helper.
   await page.route("**/agent-api/api/conversation-capabilities?scenarioId=daily", async (route) => {
@@ -19,6 +19,7 @@ export async function installGlobalAuthFixture(page: Page): Promise<void> {
     await json(route, {
       user: {
         id: "playwright-operator",
+        capabilities,
         displayName: "Playwright Operator",
         sessionExpiresAt: "2027-11-12T09:00:00.000Z",
       },

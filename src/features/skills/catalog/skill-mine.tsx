@@ -4,6 +4,7 @@ import { FileUp, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { useAuth } from "@/providers/auth-provider";
 import { EmptyState } from "@/components/states/empty-state";
 import { LoadingState } from "@/components/states/loading-state";
 import { SkillMarketErrorState } from "@/features/skills/components/skill-market-error-state";
@@ -23,11 +24,17 @@ import { SkillCatalogCard } from "./skill-catalog-card";
 import { useSkillMine } from "./use-skill-mine";
 
 export function SkillMine({ client }: { client?: SkillMarketClient }) {
-  return <SkillMineDaily client={client ?? getBrowserSkillMarketClient()} />;
+  const { user, identityGeneration } = useAuth();
+  const grants = user?.capabilities ?? [];
+  const key = JSON.stringify([identityGeneration, user?.id, grants]);
+  return <SkillMineDaily key={key} client={client ?? getBrowserSkillMarketClient()} />;
 }
 
 function SkillMineDaily({ client }: { client: SkillMarketClient }) {
-  const { refresh, state } = useSkillMine(client);
+  const { user, recheckSession } = useAuth();
+  const grants = user?.capabilities ?? [];
+  const canCreate = grants.includes("skill.create");
+  const { refresh, state } = useSkillMine(client, canCreate, recheckSession);
   const busyRef = useRef<string | undefined>(undefined);
   const [busyId, setBusyId] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<string>();
@@ -38,7 +45,8 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
     return <SkillMarketErrorState error={state.error} onRecover={refresh} />;
   }
 
-  const { drafts, enabled, available } = state.data;
+  const { drafts, enabled, available, draftsDenied } = state.data;
+  const showAuthor = canCreate && !draftsDenied;
 
   function begin(id: string): boolean {
     if (busyRef.current) return false;
@@ -71,7 +79,10 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
     if (result.ok) {
       setMessage(`${draft.name} 已提交审核 · Submission ${result.value.id}`);
       refresh();
-    } else setError(result.error);
+    } else {
+      setError(result.error);
+      if (result.error.status === 401) void recheckSession();
+    }
     finish();
   }
 
@@ -86,7 +97,10 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
       setConfirmDelete(undefined);
       setMessage(`${draft.name} 已删除。`);
       refresh();
-    } else setError(result.error);
+    } else {
+      setError(result.error);
+      if (result.error.status === 401) void recheckSession();
+    }
     finish();
   }
 
@@ -94,23 +108,24 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
     <section className="resource-page skill-mine">
       <SkillBackLink href="/skills?mode=1">返回 Skill 广场</SkillBackLink>
       <header className="page-heading">
-        <div><h1>我的 Skill</h1><p>管理草稿、上传目录或 ZIP，并提交审核</p></div>
+        <div><h1>我的 Skill</h1><p>{showAuthor ? "管理草稿、上传目录或 ZIP，并提交审核" : "查看已启用和可用的市场 Skill"}</p></div>
         <div className="skill-page-actions skill-catalog-actions">
-          <Link className="skill-page-action" href="/skills/manage?mode=1">发布管理</Link>
-          <Link className="skill-page-action" href="/skills/review?mode=1">审核</Link>
-          <Link className="skill-page-action" href="/skills/creator?mode=1">Creator</Link>
+          {grants.includes("skill.publish") && <Link className="skill-page-action" href="/skills/manage?mode=1">发布管理</Link>}
+          {grants.includes("skill.review") && <Link className="skill-page-action" href="/skills/review?mode=1">审核</Link>}
+          {showAuthor && <Link className="skill-page-action" href="/skills/creator?mode=1">Creator</Link>}
         </div>
       </header>
 
-      <Link className="skill-mine-upload" href="/skills/drafts/new?mode=1">
+      {draftsDenied && <p role="status">暂时没有草稿访问权限。</p>}
+      {showAuthor && <Link className="skill-mine-upload" href="/skills/drafts/new?mode=1">
         <FileUp aria-hidden="true" size={20} />
         <span>上传 Skill ZIP 或目录</span>
-      </Link>
+      </Link>}
 
       {error ? <SkillMarketErrorState error={error} onRecover={error.recovery === "back" ? undefined : refreshWorkspace} /> : null}
       {message ? <div className="skill-draft-notice" role="status">{message}</div> : null}
 
-      <MineSection title="我创建" empty="当前账号没有草稿。" layout="list">
+      {showAuthor && <MineSection title="我创建" empty="当前账号没有草稿。" layout="list">
         {drafts.map((draft) => (
           <article aria-label={`草稿 ${draft.name}`} className="skill-mine-draft" key={draft.id}>
             <span className="skill-mine-draft-copy">
@@ -140,7 +155,7 @@ function SkillMineDaily({ client }: { client: SkillMarketClient }) {
             ) : null}
           </article>
         ))}
-      </MineSection>
+      </MineSection>}
 
       <MineSection title="已安装/启用" empty="当前没有启用的市场 Skill。">
         {enabled.map((item) => (

@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { useAuth } from "@/providers/auth-provider";
 
+import { ChangePasswordPage } from "./change-password-page";
 import { LoginPage } from "./login-page";
 
 /**
@@ -14,7 +15,7 @@ import { LoginPage } from "./login-page";
  * - authenticated → 放行业务内容
  */
 export function AuthBoundary({ children }: { children: ReactNode }) {
-  const { status, errorMessage, retry, identityGeneration } = useAuth();
+  const { status, user, errorMessage, retry, identityGeneration } = useAuth();
 
   if (status === "checking") {
     return (
@@ -44,6 +45,8 @@ export function AuthBoundary({ children }: { children: ReactNode }) {
   if (status === "anonymous") {
     return <LoginPage />;
   }
+
+  if (user?.mustChangePassword) return <ChangePasswordPage key={identityGeneration} />;
 
   return <Fragment key={identityGeneration}>{children}</Fragment>;
 }

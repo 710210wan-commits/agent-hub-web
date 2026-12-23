@@ -1,0 +1,10 @@
+{
+  "artifact": "skill-market.v2.json",
+  "contractId": "skill-market.v2",
+  "operationCount": 28,
+  "schemaVersion": "2.0.0",
+  "sha256": "7e85e8e701b80f7e3596226ea412154dbf195a2cd317c9a0cee9d20313a7a1b5",
+  "sourceCommit": "0e3536750f4ab2dbe0293985b3dfe8dcbb81ed4a",
+  "sourcePath": "api/openapi/skill-market.v2.json",
+  "sourceRepository": "DSI-agent-loop"
+}

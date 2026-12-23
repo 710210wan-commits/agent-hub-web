@@ -169,3 +169,22 @@ describe("AuthBoundary（统一登录边界）", () => {
   });
 
 });
+
+it("restores the password-only screen on a deep link and never mounts business content", async()=>{
+ const changePassword=vi.fn().mockResolvedValue(undefined);
+ const client=createClientStub({changePassword,getAuthStatus:vi.fn().mockResolvedValue({user:{...fullUser,mustChangePassword:true,capabilities:["skill.review"]}})});
+ renderBoundary(client);
+ expect(await screen.findByRole("heading",{name:"修改初始密码"})).toBeVisible();
+ expect(screen.queryByText("业务内容")).toBeNull();
+ const current="temporary value 123";
+ fireEvent.change(screen.getByLabelText("当前密码"),{target:{value:current}});
+ fireEvent.change(screen.getByLabelText("新密码"),{target:{value:current}});
+ fireEvent.click(screen.getByRole("button",{name:"确认修改"}));
+ expect(changePassword).not.toHaveBeenCalled();
+ fireEvent.change(screen.getByLabelText("新密码"),{target:{value:"changed password 123"}});
+ fireEvent.change(screen.getByLabelText("确认新密码"),{target:{value:"changed password 123"}});
+ fireEvent.click(screen.getByRole("button",{name:"确认修改"}));
+ expect(await screen.findByRole("heading",{name:"登录"})).toBeVisible();
+ expect(changePassword).toHaveBeenCalledTimes(1);
+ expect(screen.queryByText("业务内容")).toBeNull();
+});
