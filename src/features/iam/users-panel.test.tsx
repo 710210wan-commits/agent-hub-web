@@ -185,9 +185,12 @@ it("defaults to member, filters grants, validates, clears password and prevents 
   expect(await screen.findByText(/已创建.*alex/)).toBeVisible();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(document.body.textContent).not.toContain(temporary);
-  expect(
-    request.mock.calls.filter(([url]) => url.includes("limit=")),
-  ).toHaveLength(2);
+  // The notice renders before the reload effect dispatches the list request.
+  await waitFor(() => {
+    expect(
+      request.mock.calls.filter(([url]) => url.includes("limit=")),
+    ).toHaveLength(2);
+  });
 });
 it("warns before assigning admin and discards the password on close", async () => {
   show([...grants, "extra"]);
