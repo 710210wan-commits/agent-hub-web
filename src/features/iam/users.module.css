@@ -374,3 +374,36 @@
     grid-template-columns: 1fr;
   }
 }
+.rowActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (min-width: 601px) {
+  .table.withRoles th:first-child {
+    width: 29%;
+  }
+  .table.withRoles th:nth-child(2) {
+    width: 24%;
+  }
+  .table.withRoles th:last-child {
+    width: 154px;
+  }
+}
+@media (min-width: 601px) and (max-width: 960px) {
+  .table.withRoles th:first-child {
+    width: 28%;
+  }
+  .table.withRoles th:nth-child(2) {
+    width: 23%;
+  }
+  .table.withRoles th:last-child {
+    width: 100px;
+  }
+}
+@media (max-width: 600px) {
+  .rowActions {
+    flex-direction: column;
+  }
+}

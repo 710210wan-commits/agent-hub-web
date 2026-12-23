@@ -1,0 +1,135 @@
+.readonly {
+  color: #696e77;
+  background: #f3f4f6;
+  border-radius: 7px;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+p.caption {
+  margin: -8px 0 18px;
+  color: #666d79;
+  line-height: 1.6;
+}
+.scroll {
+  position: relative;
+  overflow-x: auto;
+}
+.matrix {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 465px;
+  font-size: 13px;
+}
+.matrix th {
+  font-weight: 500;
+  text-align: left;
+  word-break: break-word;
+}
+.matrix th,
+.matrix td {
+  height: 38px;
+  padding: 6px 10px;
+}
+.matrix thead th {
+  background: #f7f7f5;
+  font-size: 12px;
+  color: #595f69;
+}
+.matrix thead th:first-child {
+  border-radius: 8px 0 0 8px;
+  width: 32%;
+}
+.matrix thead th:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.matrix thead th:not(:first-child),
+.matrix td {
+  text-align: center;
+  white-space: nowrap;
+}
+.matrix tbody tr {
+  border-bottom: 1px solid var(--color-border);
+}
+.matrix tbody tr:hover {
+  background: #fafbfc;
+}
+.matrix svg {
+  display: inline-block;
+  vertical-align: middle;
+  color: #187552;
+}
+.matrix .missing {
+  color: #c2c6ce;
+}
+.account {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.account span {
+  font-size: 13px;
+  color: #696e77;
+}
+.delta {
+  background: #f7f8fa;
+  border: 1px solid #ebedf1;
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 13px;
+}
+.delta strong {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 550;
+}
+.delta strong span {
+  font-weight: 400;
+  color: #646975;
+  font-variant-numeric: tabular-nums;
+}
+.delta p {
+  margin-top: 10px;
+  color: #646975;
+}
+.delta > div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-top: 10px;
+}
+.delta > div > span {
+  flex-shrink: 0;
+  color: #646975;
+  font-size: 12px;
+}
+.delta > div > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #646975;
+}
+.delta > div > div > span {
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: #136849;
+  background: #e3f4eb;
+}
+.delta > div:last-child > div > span {
+  color: #9c3d25;
+  background: #fbeae4;
+}
+@media (max-width: 960px) {
+  .matrix th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--color-surface);
+    box-shadow: 1px 0 0 var(--color-border);
+  }
+  .matrix thead th:first-child {
+    background: #f7f7f5;
+  }
+}

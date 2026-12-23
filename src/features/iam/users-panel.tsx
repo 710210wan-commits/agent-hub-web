@@ -12,7 +12,9 @@ import {
   type Role,
   type UsersPage,
 } from "./admin-client";
-import { AdminDialog, CreateUserDialog } from "./create-user-dialog";
+import { AdminDialog } from "./admin-dialog";
+import { EditRolesDialog } from "./roles-panel";
+import { CreateUserDialog } from "./create-user-dialog";
 import styles from "./users.module.css";
 
 type Notice = { text: string; error?: boolean };
@@ -33,6 +35,7 @@ function UserList({ canAssign }: { canAssign: boolean }) {
   const [notice, setNotice] = useState<Notice>();
   const [unknown, setUnknown] = useState("");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Account>();
   const [target, setTarget] = useState<Account>();
   const [busy, setBusy] = useState(false);
   const mutation = useRef<AbortController | null>(null);
@@ -189,7 +192,12 @@ function UserList({ canAssign }: { canAssign: boolean }) {
         <p role="status">正在读取用户列表…</p>
       ) : (
         <>
-          <table className={styles.table} aria-label="用户列表">
+          <table
+            className={
+              canAssign ? styles.table + " " + styles.withRoles : styles.table
+            }
+            aria-label="用户列表"
+          >
             <thead>
               <tr>
                 <th>用户</th>
@@ -229,19 +237,33 @@ function UserList({ canAssign }: { canAssign: boolean }) {
                     )}
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      aria-label={
-                        (row.status === "active" ? "停用 " : "恢复 ") +
-                        row.username
-                      }
-                      onClick={() => {
-                        setNotice(undefined);
-                        setTarget(row);
-                      }}
-                    >
-                      {row.status === "active" ? "停用" : "恢复"}
-                    </button>
+                    <div className={styles.rowActions}>
+                      {canAssign && (
+                        <button
+                          type="button"
+                          aria-label={"调整角色 " + row.username}
+                          onClick={() => {
+                            setNotice(undefined);
+                            setEditing(row);
+                          }}
+                        >
+                          调整角色
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={
+                          (row.status === "active" ? "停用 " : "恢复 ") +
+                          row.username
+                        }
+                        onClick={() => {
+                          setNotice(undefined);
+                          setTarget(row);
+                        }}
+                      >
+                        {row.status === "active" ? "停用" : "恢复"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -278,6 +300,17 @@ function UserList({ canAssign }: { canAssign: boolean }) {
         <CreateUserDialog
           onCancel={() => setCreating(false)}
           onResult={created}
+        />
+      )}
+      {editing && canAssign && (
+        <EditRolesDialog
+          target={editing}
+          onCancel={() => setEditing(undefined)}
+          onFinish={(notice) => {
+            setEditing(undefined);
+            setNotice(notice);
+            reload();
+          }}
         />
       )}
       {target && (

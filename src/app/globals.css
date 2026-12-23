@@ -2383,6 +2383,10 @@ a {
   text-decoration: none;
 }
 
+.settings-panel {
+  min-width: 0;
+}
+
 .detail-panel,
 .settings-panel {
   min-height: 300px;
@@ -2919,6 +2923,7 @@ a {
 
   .settings-tabs {
     display: flex;
+    flex-wrap: wrap;
   }
 }
 

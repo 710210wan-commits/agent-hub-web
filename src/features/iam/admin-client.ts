@@ -107,16 +107,43 @@ export function listUsers(offset: number, signal: AbortSignal) {
   );
 }
 
+export type RoleDefinition = z.infer<typeof directory>["roles"][number];
+
 export async function assignableRoles(
   grants: readonly string[],
   signal: AbortSignal,
 ) {
   const { roles } = await request("/roles", directory, signal);
-  return roleId.options.filter((id) =>
-    roles.some(
+  if (new Set(roles.map((r) => r.id)).size !== roles.length)
+    throw new AdminError(0);
+  return roleId.options.flatMap((id) =>
+    roles.filter(
       (r) => r.id === id && r.permissions.every((p) => grants.includes(p)),
     ),
   );
+}
+
+export async function updateRoles(
+  target: Account,
+  roles: Role[],
+  signal: AbortSignal,
+) {
+  const result = await request(
+    "/users/" + encodeURIComponent(target.id) + "/roles",
+    summary,
+    signal,
+    "PUT",
+    {
+      roles,
+      authVersion: target.authVersion,
+    },
+  );
+  if (
+    result.user.id !== target.id ||
+    result.user.roles.length !== roles.length ||
+    !roles.every((id) => result.user.roles.includes(id))
+  )
+    throw new AdminError(0);
 }
 
 export function createUser(

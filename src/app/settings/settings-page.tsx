@@ -1,5 +1,6 @@
 "use client";
 
+import { RolesPanel } from "@/features/iam/roles-panel";
 import { UsersPanel } from "@/features/iam/users-panel";
 import { useAuth, usePermission } from "@/providers/auth-provider";
 import { useState } from "react";
@@ -18,6 +19,7 @@ const sections = [
     label: "用户管理",
     title: "用户管理",
   },
+  { id: "roles", label: "权限矩阵", title: "权限矩阵" },
 ] as const;
 
 export function SettingsPageContent({
@@ -26,14 +28,19 @@ export function SettingsPageContent({
   initialSection?: string;
 }) {
   const [activeId, setActiveId] = useState<(typeof sections)[number]["id"]>(
-    initialSection === "users" ? "users" : "model",
+    initialSection === "users" || initialSection === "roles"
+      ? initialSection
+      : "model",
   );
   const { user } = useAuth();
   const { can } = usePermission();
-  const showUsers = user?.authMode === "database" && can("user.manage");
-  const visible = sections.filter(
-    (section) => section.id !== "users" || showUsers,
-  );
+  const visible = sections.filter((section) => {
+    if (section.id === "users")
+      return user?.authMode === "database" && can("user.manage");
+    if (section.id === "roles")
+      return user?.authMode === "database" && can("role.assign");
+    return true;
+  });
   const active =
     visible.find((section) => section.id === activeId) ?? sections[0];
   return (
@@ -62,6 +69,8 @@ export function SettingsPageContent({
         <div className="settings-panel" role="tabpanel">
           {active.id === "users" ? (
             <UsersPanel />
+          ) : active.id === "roles" ? (
+            <RolesPanel />
           ) : (
             <>
               <span className="placeholder-label">扩展槽位</span>

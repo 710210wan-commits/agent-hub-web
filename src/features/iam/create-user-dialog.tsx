@@ -1,100 +1,28 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AdminError,
-  assignableRoles,
   createUser,
   loginKey,
-  roleLabels,
   validLabel,
   type Role,
 } from "./admin-client";
+import { AdminDialog } from "./admin-dialog";
+import { RolePicker, useRoleDirectory } from "./role-picker";
 import { useAuth } from "@/providers/auth-provider";
 import styles from "./users.module.css";
-
-export function AdminDialog({
-  title,
-  children,
-  onCancel,
-  busy,
-}: {
-  title: string;
-  children: ReactNode;
-  onCancel: () => void;
-  busy: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-label={title}
-      className={styles.modal}
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) onCancel();
-      }}
-    >
-      <header className={styles.bar}>
-        <h3>{title}</h3>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label="关闭"
-          onClick={onCancel}
-          disabled={busy}
-        >
-          <X size={18} />
-        </button>
-      </header>
-      {children}
-    </dialog>
-  );
-}
 
 type Props = {
   onCancel: () => void;
   onResult: (username: string, unknown: boolean) => void;
 };
 export function CreateUserDialog({ onCancel, onResult }: Props) {
-  const { user, recheckSession } = useAuth();
-  const [roles, setRoles] = useState<Role[]>();
-  const [admin, setAdmin] = useState(false);
+  const { recheckSession } = useAuth();
+  const { roles, error: loadError } = useRoleDirectory();
+  const [selection, setSelection] = useState<Role[]>(["member"]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    assignableRoles(user?.capabilities ?? [], signal)
-      .then((items) => {
-        if (!signal.aborted) setRoles(items);
-      })
-      .catch((failure: unknown) => {
-        if (signal.aborted) return;
-        if (failure instanceof AdminError && failure.status === 401)
-          void recheckSession();
-        setRoles([]);
-        setError(
-          failure instanceof AdminError ? failure.message : "无法加载角色。",
-        );
-      });
-    return () => {
-      controller.abort();
-      pending.current?.abort();
-    };
-  }, [user, recheckSession]);
-
+  useEffect(() => () => pending.current?.abort(), []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current || !roles?.length) return;
@@ -106,9 +34,9 @@ export function CreateUserDialog({ onCancel, onResult }: Props) {
       "temporaryPassword",
     ) as HTMLInputElement;
     const temporaryPassword = password.value;
-    const selected = roles.filter((role) =>
-      fields.getAll("role").includes(role),
-    );
+    const selected = roles
+      .map((r) => r.id)
+      .filter((id) => selection.includes(id));
     if (
       !validLabel(username) ||
       !validLabel(loginKey(username)) ||
@@ -180,39 +108,16 @@ export function CreateUserDialog({ onCancel, onResult }: Props) {
               />
             </label>
           </div>
-          <fieldset className={styles.roles}>
-            <legend>
-              初始角色 <span>可多选</span>
-            </legend>
-            {!roles ? (
-              <p>正在加载角色…</p>
-            ) : roles.length === 0 && !error ? (
-              <p>暂无可分配的角色</p>
-            ) : null}
-            <div>
-              {roles?.map((role) => (
-                <label key={role}>
-                  <input
-                    type="checkbox"
-                    name="role"
-                    value={role}
-                    defaultChecked={role === "member"}
-                    onChange={
-                      role === "admin"
-                        ? (e) => setAdmin(e.target.checked)
-                        : undefined
-                    }
-                  />
-                  {roleLabels[role]}
-                </label>
-              ))}
-            </div>
-            {admin && (
-              <p className={styles.warning}>
-                管理员可管理用户和分配角色，请确认授权范围。
-              </p>
-            )}
-          </fieldset>
+          {roles ? (
+            <RolePicker
+              title="初始角色"
+              roles={roles}
+              selected={selection}
+              onChange={setSelection}
+            />
+          ) : (
+            !loadError && <p>正在加载角色…</p>
+          )}
           <label>
             临时密码
             <input
@@ -228,9 +133,9 @@ export function CreateUserDialog({ onCancel, onResult }: Props) {
             请通过安全渠道单独交付临时密码。用户首次登录后需改密。
           </p>
         </fieldset>
-        {error && (
+        {(error || loadError) && (
           <div className={styles.error} role="alert">
-            {error}
+            {error || loadError}
           </div>
         )}
         <footer>
